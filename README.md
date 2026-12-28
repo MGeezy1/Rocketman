@@ -4,7 +4,7 @@ A home seismograph for two home-built sensors and a Raspberry Pi. It records aro
 
 **See it running:** [seismo.rocketman55.net](https://seismo.rocketman55.net), near Albuquerque, New Mexico. Its home page is [rocketman55.net](https://rocketman55.net).
 
-**Read more:** [User manual](docs/MANUAL.md) · [Hardware](docs/HARDWARE.md)
+**Want to run it yourself?** Follow the **[instruction manual](docs/MANUAL.md)**, step by step from an empty SD card to a working seismograph. The [hardware page](docs/HARDWARE.md) shows what we built.
 
 ![Live traces of both sensors, with frequency bands, a map and a list of world events](docs/traces.png)
 
@@ -28,6 +28,8 @@ A home seismograph for two home-built sensors and a Raspberry Pi. It records aro
 ## Try it without any sensors
 
 ```
+python3 -m venv .venv
+. .venv/bin/activate
 pip install numpy pyserial cryptography
 python3 app/demo.py
 ```
@@ -42,11 +44,11 @@ Then open http://localhost:8080 for the home screen and http://localhost:8082 fo
 
 **Our own hardware:** two home-built sensors, a long horizontal pendulum and a smaller vertical one, each with [Infiltec QM-1.0](https://www.infiltec.com/seismo/) electronics that send about 21 readings a second. [More about the hardware](docs/HARDWARE.md).
 
-**Connecting your own?** The [user manual](docs/MANUAL.md) says what works, what is untested, and how to set it up step by step.
+**Connecting your own?** The [instruction manual](docs/MANUAL.md) says what works, what is untested, and how to set it up step by step.
 
 ## Set it up
 
-On the Pi:
+This is the short version, for a Pi that already runs Ubuntu. The [manual](docs/MANUAL.md#3-install-it-on-the-pi) starts from an empty card.
 
 ```
 git clone https://github.com/MGeezy1/Rocketman
@@ -113,7 +115,7 @@ We tried this with a professional New Mexico station in place of ours, on 796 qu
 | `app/alert.py`, `push.py` | Phone alerts |
 | `app/web/` | The pages and map data |
 | `splash-source/` | The Rocket Man home page. Edit `page.html`, run `python3 build.py` in that folder, then move the new `splash.html` to `app/web/` |
-| `docs/` | The user manual, the hardware page and pictures |
+| `docs/` | The instruction manual, the hardware page and pictures |
 | `tests/` | `python3 tests/test_all.py` (also needs obspy) and `bash tests/test_setup.sh` |
 
 ## Credits

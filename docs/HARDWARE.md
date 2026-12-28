@@ -1,6 +1,6 @@
 # The hardware
 
-What this seismograph runs on. To connect something different, see the [user manual](MANUAL.md#1-will-my-equipment-work).
+What this seismograph runs on. To connect something different, see the [instruction manual](MANUAL.md#1-will-my-equipment-work).
 
 ## Overview
 

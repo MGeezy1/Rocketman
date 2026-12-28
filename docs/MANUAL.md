@@ -1,6 +1,15 @@
-# User manual
+# Instruction manual
 
 For anyone who wants to run Rocketman with their own seismometers.
+
+**The short version:**
+
+1. Check that your sensors send [what the program needs](#1-will-my-equipment-work).
+2. [Put Ubuntu on the Pi and install the program](#3-install-it-on-the-pi).
+3. [Connect the two sensors](#4-connect-your-sensors), one at a time, when it asks.
+4. Open the address it shows, on any computer at home.
+
+**Contents**
 
 1. [Will my equipment work?](#1-will-my-equipment-work)
 2. [Try it first](#2-try-it-first)
@@ -68,20 +77,41 @@ An Arduino Uno's own converter has only 1,024 steps, which is too coarse for fai
 
 ## 2. Try it first
 
-You can see everything without a Pi or sensors, on a Linux computer with Python 3:
+You can see everything without a Pi or sensors, on a Linux computer with Python 3 and git:
 
 ```
 git clone https://github.com/MGeezy1/Rocketman
 cd Rocketman
+python3 -m venv .venv
+. .venv/bin/activate
 pip install numpy pyserial cryptography
 python3 app/demo.py
 ```
 
-Open http://localhost:8080 for the home screen and http://localhost:8082 for the website. The data is simulated.
+Open http://localhost:8080 for the home screen and http://localhost:8082 for the website. The data is simulated. Press Ctrl+C to stop it. If the second command fails on Ubuntu, run `sudo apt install python3-venv` first.
 
 ## 3. Install it on the Pi
 
-You need a Raspberry Pi 4B with Ubuntu 26.04 (Server or Desktop) and an internet connection. Log in with your normal account, then:
+**You need:** a Raspberry Pi 4B with 4 GB of memory, its power supply, an SD card, a computer with a card reader, and internet for the Pi. The Pi doesn't need a screen or keyboard.
+
+**Prepare the card**
+
+1. On your computer, install [Raspberry Pi Imager](https://www.raspberrypi.com/software/) and put in the SD card. Everything on that card will be erased.
+2. Choose your Pi model, then **Ubuntu Server 26.04 LTS (64-bit)**, listed with the other general-purpose systems. Check the number, because newer versions are listed there too.
+3. In the settings, choose a name for the Pi, such as `seismo`, a user name and password, and your Wi-Fi. Turn on SSH.
+4. Write the card, put it in the Pi and connect the power. The first start takes a few minutes.
+
+Ubuntu's own [step-by-step guide](https://ubuntu.com/tutorials/how-to-install-ubuntu-on-your-raspberry-pi) has pictures.
+
+**Log in** from a terminal on your computer, with the names you chose:
+
+```
+ssh YOUR-USER-NAME@seismo.local
+```
+
+If that name isn't found, use the Pi's address from your router's device list instead of `seismo.local`.
+
+**Install the program** on the Pi:
 
 ```
 git clone https://github.com/MGeezy1/Rocketman
@@ -89,7 +119,7 @@ cd Rocketman
 sudo bash seismo-setup.sh
 ```
 
-This installs the program, sets the clock from the NIST time server, and makes recording start by itself after a power cut. It doesn't format any drive.
+This installs the program, sets the clock from the NIST time server, and makes recording start by itself after a power cut. It doesn't format any drive. At the end it says "Next: sudo seismo sensors". If the Pi says git isn't found, run `sudo apt install git` first.
 
 **To update later:** run `git pull` in that folder, then `sudo bash seismo-setup.sh` again. Settings and recordings are kept.
 
@@ -122,6 +152,14 @@ It shows the address to open. **There is no password:** anyone on your home netw
 
 **After this, keep each sensor in the same USB socket.** If vertical and horizontal are the wrong way around, run `sudo seismo flip`.
 
+**Check that everything is healthy:**
+
+```
+seismo check
+```
+
+Every line should start with OK. The clock and the world list can need a few minutes.
+
 **Check that it reacts.** Open the screen, choose 2 min, and walk past the sensors. You should see it within a second or so.
 
 ## 5. Use the screen
@@ -143,6 +181,14 @@ It shows the address to open. **There is no password:** anyone on your home netw
 
 **The bands under each trace** show how fast the ground shakes, slow at the bottom and fast at the top. Brighter means stronger.
 
+### Save something you want to keep
+
+1. Drag across the trace to choose the part you want.
+2. Press **Save this**, give it a name and press **Save**.
+3. Find it again on the **Saved** tab. **Write-up** lets you describe what happened, and **Show on the website** makes it public.
+
+### Look up an earthquake
+
 **World events** lists quakes of magnitude 4.5 and up, smaller ones within 1,000 km of you, and nuclear tests. Click one to see its details and why it was detected or not. A result takes a while, because the waves have to arrive and the comparison needs the professional station's recording. How it decides is explained [on the front page](../README.md#how-a-detection-is-decided).
 
 **Give it a day.** Each quake is compared with the day before it, so a new installation can't judge the first ones properly.
@@ -160,9 +206,16 @@ It shows the address to open. **There is no password:** anyone on your home netw
 
 Both are optional. The website needs a domain name of your own.
 
-The steps are [on the front page](../README.md#put-it-on-the-web). Only ever put port **8081** on the internet. Port 8080 is your private screen.
+1. Do the changes in the table below first, on both Pis.
+2. On the recorder, run `sudo seismo publish WEBSITE-PI-ADDRESS`.
+3. On the second Pi, get the program with `git clone` as in part 3, then run `sudo bash seismo-setup.sh website RECORDER-ADDRESS`.
+4. Connect port 8081 of the website Pi to your domain. For a domain on Cloudflare, install `cloudflared`, then run `sudo bash tunnel-setup.sh RECORDER-ADDRESS YOUR-WEB-ADDRESS`.
 
-Before you publish, replace our names with yours:
+With only one Pi, run `sudo seismo publish` instead of steps 2 and 3. Connect your domain to port 8081 yourself, because `tunnel-setup.sh` is only for a separate website Pi.
+
+Only ever put port **8081** on the internet. Port 8080 is your private screen.
+
+**Replace our names with yours**, then run `sudo bash seismo-setup.sh` again on the recorder:
 
 | File | What to change |
 |---|---|
