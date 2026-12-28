@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+
+# Recordings, settings and keys belong on the Pi, never in here
+*.mseed
+seismo.json
+seismo-alert.json
+push.json
+ringing.json
+recordings/
+*.zip

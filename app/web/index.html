@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="/icon.png">
+<link rel="apple-touch-icon" href="/icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Seismograph">
+<title>Seismograph</title>
+<style>
+:root{color-scheme:dark;--bg:#111;--card:#191919;--line:#333;--grid:#2a2a2a;--ink:#efefef;--ink2:#9c9c9c;
+ --blue:#338ced;--orange:#e76624;--aqua:#00a888;--good:#0aac23;--warn:#fbb315;--btn:#262626;--btnh:#303030;--on:#22303f;--s0:#00a888;--s1:#00a888;--link:#6aabf1;--rule:#333;--rule2:#242424;
+ --sea:#10151a;--land:#262a2d;--state:#3d4347;--border:#62696e;--town:#a9b1b6;--fault:#b79bff;--fault2:#6f5f9e;--plate:#d0506a;--older:#e8dcb0;--picked:#fff}
+:root.paper{--s0:#338ced;--s1:#e0559b}
+:root.light{color-scheme:light;--bg:#dfe6e3;--card:#fafcfa;--line:#aebdb9;--grid:#dbe5e0;--ink:#14283a;--ink2:#4d6170;
+ --blue:#1b64be;--orange:#b3400c;--aqua:#1c4f7c;--good:#0a7020;--warn:#8a4b00;--btn:#f4f8f6;--btnh:#e6eeea;--on:#d5e4f0;--s0:#1c4f7c;--s1:#1c4f7c;--link:#1b64be;--rule:#cfdcd6;--rule2:#e8efec;
+ --sea:#d3e0e8;--land:#f6f7f3;--state:#c5cdd0;--border:#87939a;--town:#4a5962;--fault:#6a45c8;--fault2:#a99bd0;--plate:#c2334f;--older:#c8ad58;--picked:#14283a}
+:root.light.paper{--s0:#2f7fdc;--s1:#d94a90}
+.paper .traces,:root:not(.paper) .drum,.atlas .traces,.atlas .wave,:root:not(.atlas) .atlasonly{display:none!important}
+#world{flex:1;min-height:0;position:relative;overflow:hidden;border-radius:6px;margin:0 8px 4px;background:var(--sea)}#world canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}#wtop{cursor:grab}
+#zoom{position:absolute;right:10px;top:10px;display:grid;gap:4px}#zoom button{width:36px;padding:5px 0;font-size:18px}
+#wtip{position:absolute;pointer-events:none;background:#000d;color:#fff;border:1px solid var(--line);border-radius:6px;padding:5px 9px;font-size:13px;white-space:pre;display:none;z-index:2}
+#pop{position:absolute;left:10px;top:10px;width:min(330px,calc(100% - 70px));padding:12px 14px;z-index:1;box-shadow:0 4px 18px #0008}#pop p{margin:6px 0}#pop b{font-size:16px}#pop a{color:var(--link)}#pop button{margin:6px 10px 0 0;padding:6px 10px}
+#key{display:flex;flex-wrap:wrap;gap:5px 16px;align-items:center;font-size:12.5px;color:var(--ink2);padding:4px 12px 6px}#key span{display:flex;gap:6px;align-items:center}#key i{display:inline-block;width:12px;height:12px;border-radius:9px}#key i.l{height:0;width:20px;border-radius:0;border-top:2px solid}
+.check2{display:flex;gap:6px;align-items:center}.check2 input{width:auto}
+*{box-sizing:border-box}
+body{margin:0;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right);height:100vh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,Ubuntu,sans-serif}
+button,select,input{font:inherit;color:inherit;background:var(--btn);border:1px solid var(--line);border-radius:6px;padding:7px 12px}
+button{cursor:pointer}button:disabled{opacity:.45;cursor:default}button:hover,select:hover{background:var(--btnh)}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+button.risk{color:#fff;background:#b3261e;border-color:#b3261e;font-weight:600}button.risk:hover{background:#c93a31}
+button.main{color:#fff;background:#1b64be;border-color:#1b64be;font-weight:600}button.main:hover{background:#2370cd}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+header,.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:10px 16px}
+header{border-bottom:1px solid var(--line)}
+h1{font-size:18px;margin:0}h2{font-size:15px;margin:0}
+.grow{flex:1}#filter{max-width:180px}#pins{max-width:110px}@media(min-width:1001px) and (min-height:501px){.wave#suit[hidden]{display:block!important;visibility:hidden}.atlas #suit{display:none!important}}#say:empty,.bar .grow{display:none}#save{margin-left:auto}#gains{display:flex;flex-wrap:wrap;gap:8px 18px}#gains .group{align-items:center}#gains .group>span{margin-right:8px}#gains span+button{border-radius:6px 0 0 6px}#gains button{padding:7px 13px}.muted{color:var(--ink2)}.num{font-variant-numeric:tabular-nums}
+.pill{display:flex;gap:6px;align-items:center;font-size:14px}.pill b{font-weight:600}
+.group{display:flex}.group button{border-radius:0;margin-left:-1px}.group button:first-child{border-radius:6px 0 0 6px}.group button:last-child{border-radius:0 6px 6px 0}.group select{border-radius:0;margin-left:-1px}
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:12px;padding:0 16px 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:0}
+#left{display:flex;flex-direction:column;position:relative;padding:8px 0 4px}
+#plot{flex:1;min-height:0;position:relative}#plot canvas{position:absolute;inset:0;width:100%;height:100%}
+#sheet{flex:1;min-height:0;position:relative}#sheet canvas{position:absolute;inset:0;width:100%;height:100%}#ink{mix-blend-mode:screen}.light #ink{mix-blend-mode:multiply}#mark{cursor:crosshair;touch-action:pan-y}
+#dtip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:6px;padding:4px 9px;font-size:13px;display:none;z-index:2}
+#nowcard{padding:10px 12px 6px}#nowc{width:100%;height:210px;display:block}
+.lvl{display:inline-block;font-size:12px;font-weight:700;border-radius:4px;padding:1px 6px;margin-right:6px;border:1.5px solid var(--orange);white-space:nowrap}.lvl.high{background:var(--orange);color:#fff}.lvl.low{border-color:var(--ink2);border-style:dashed;font-weight:600}
+@media(max-width:1000px){#pop{max-height:44%!important}}.why{list-style:none;counter-reset:n;margin:0;padding:8px 12px 10px;font-size:14px;line-height:1.4}.why li{display:grid;grid-template-columns:20px 1fr;padding:3px 0;counter-increment:n}.why li::before{content:counter(n);color:var(--ink2);font-weight:700}.why li.note::before{content:""}.why small{display:block;color:inherit;font-size:13px;padding-top:2px}#pop .why b{font-size:inherit}#list>.why{background:var(--on);border-bottom:1px solid var(--grid)}#pop .why{padding:4px 0}#pop{max-height:calc(100% - 20px);overflow:auto}
+.tag{display:inline-grid;place-items:center;min-width:21px;height:21px;border-radius:11px;background:var(--orange);color:#fff;font-size:13px;font-weight:700;margin-right:7px}
+#over{cursor:crosshair;touch-action:pan-y}
+#tip{position:absolute;pointer-events:none;background:#000d;color:#fff;border:1px solid var(--line);border-radius:6px;padding:5px 9px;font-size:13px;white-space:pre;display:none;z-index:2}
+#right{display:flex;flex-direction:column;gap:12px;min-height:0}
+#mapcard{padding:8px;position:relative}#map{width:100%;aspect-ratio:2;display:block}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--ink2);padding:4px 2px 0}
+#listcard{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.tabs{display:flex;border-bottom:1px solid var(--line)}.tabs button{flex:1;border:0;border-radius:0;background:none;color:var(--ink2);border-bottom:2px solid transparent;padding:10px}
+.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--blue)}
+#list{overflow:auto;flex:1}
+.row{display:grid;grid-template-columns:44px 1fr;gap:2px 10px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--grid);border-radius:0;padding:9px 12px}
+.row .mag{font-size:19px;font-weight:600;grid-row:span 2}.row small{font-size:13px;color:var(--ink2)}.row.on{background:var(--on)}
+.empty{padding:18px;color:var(--ink2)}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:20px;width:min(440px,92vw)}
+dialog::backdrop{background:#000a}dialog input{width:100%;margin:6px 0 14px}dialog .end{display:flex;justify-content:flex-end;gap:8px}
+#demo{background:#fbb315;color:#111;font-weight:600;text-align:center;padding:3px}#alarm{background:#b3261e;color:#fff;font-weight:600;padding:8px 16px}[hidden]{display:none!important}
+nav{display:flex;gap:4px;padding:0 12px;border-bottom:1px solid var(--line);overflow-x:auto}nav a{color:var(--ink2);text-decoration:none;padding:11px 14px;border-bottom:2px solid transparent}nav a:hover{color:var(--ink)}nav a[aria-current]{color:var(--ink);border-color:var(--blue)}
+textarea{width:100%;font:inherit;color:inherit;background:var(--btn);border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin:6px 0 14px;resize:vertical}
+.srow{display:flex;border-bottom:1px solid var(--grid)}.srow .row{border:0;flex:1}.srow>button:not(.row){align-self:center;margin-right:8px;font-size:13px;padding:5px 9px}
+#site{padding:12px}#site p{margin:0 0 12px}.check{display:flex;gap:8px;margin-bottom:16px}dialog .check input{width:auto;margin:0}
+#say{color:var(--ink2);font-size:14px}
+#more,#togo,#foot,.phone{display:none}#togo{margin:0 12px 12px}.tag.abq{background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 2px var(--blue)}.tag.wait{box-shadow:inset 0 0 0 2px var(--ink2)}
+@media(max-width:1000px){body{height:auto;min-height:100vh}main{grid-template-columns:minmax(0,1fr)}#plot,#sheet{min-height:560px}#listcard{min-height:320px}#world{min-height:420px}}
+/* Phones, also held sideways: big buttons, the graph first, and everything that is rarely changed behind one button. */
+@media(max-width:700px),(max-height:500px){
+ body{height:auto;-webkit-text-size-adjust:100%}button,select{min-height:44px}select,input,textarea{font-size:16px}
+ header{padding:6px 12px;gap:4px 10px}header .grow{display:block}#ver,#local{display:none}#place{display:none}nav:not([hidden])+header{display:none}h1{font-size:16px}#pills{width:100%;gap:2px 14px!important}.pill{font-size:13px}body:not(.more) .pill.fine,body:not(.more) #pills.fine{display:none}#dark{width:100%}#togo{display:block}
+ .bar{padding:8px 12px;gap:8px}.bar .group{width:100%}.bar .group>button,.bar .group>select{flex:1;padding-left:4px;padding-right:4px;white-space:nowrap}
+ .phone.short{display:inline}
+ .bar #looks{flex:1 1 0;width:auto}.bar #looks>button{flex:1 1 auto;padding:0 6px}.long,#spans,#mspan,#pin,#pout{display:none!important}.bar #pzoom{width:auto;flex:0 0 auto}#pzoom select{border-radius:6px}
+ select.phone{display:block}.atlas select.phone.traces,.paper select.phone.traces,html:not(.atlas) select.phone.atlasonly{display:none}#more{display:block;padding:0 10px}select.phone,#pzoom select{padding:0 4px;max-width:104px}
+ #foot{display:flex;flex-wrap:wrap;gap:8px;position:fixed;left:0;right:0;bottom:0;z-index:20;padding:6px max(12px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:var(--bg);border-top:1px solid var(--line)}#foot>.group{flex:1 1 0}#foot>.group button{flex:1;padding:0 4px;white-space:nowrap}#foot #live,#foot #save{flex:0 0 auto;margin:0;padding:0 12px}#foot #say{width:100%}#foot #wipe,#foot #ptosel,#foot #suit{flex:1 1 40%}
+ .atlas #foot:not(:has(#say:not(:empty))){display:none}body{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+ body:not(.more) .extra{display:none!important}.bar label:not(.check2){display:flex;align-items:center;gap:10px;width:100%}.bar label select{flex:1;max-width:none!important}.check2{min-height:36px;margin-right:14px}
+ #gains{width:100%}#gains .group>span{width:108px;flex:none}#abq,#dim{width:100%}
+ main{padding:0 8px 12px;gap:10px}#plot{min-height:min(560px,74vh)}#sheet{min-height:760px}#world{min-height:min(420px,62vh);margin:0 4px 4px}#listcard{min-height:0}#list{max-height:none}.row{padding:12px}.tabs button{min-height:44px}
+ #zoom button{width:44px}nav a{padding:13px min(14px,calc((100vw - 262px)/10))}#pop button,#pop a{min-height:44px;display:inline-flex;align-items:center}
+}
+@media(max-width:374px){.bar{padding:8px;gap:6px}.bar #looks>button,#more,#foot button{font-size:14px;padding:0 5px!important}select.phone,#pzoom select{max-width:88px}#foot{padding:6px 8px;gap:6px}#foot #live,#foot #save{padding:0 8px!important}}
+@media(max-height:500px){#plot{min-height:340px}#world{min-height:300px}.bar .group{width:auto}}
+</style>
+</head>
+<body>
+<div id="demo" hidden>DEMO: simulated data, not real recordings</div>
+<nav id="nav" hidden><a href="/">Home</a><a href="/live" aria-current="page">Live</a><a href="/captures">Captures</a><a href="/about">About</a><a href="/alerts" id="na" hidden>Alerts</a></nav>
+<header><h1 id="name">Seismograph</h1><span id="ver" class="muted"></span><span id="place" class="muted"></span><span class="grow"></span>
+ <span id="pills" style="display:flex;flex-wrap:wrap;gap:4px 18px"></span>
+ <button id="dark" aria-pressed="true" title="Dark or light, on every screen">Dark mode</button>
+ <span class="num"><b id="utc"></b> <span id="local" class="muted"></span></span></header>
+<div id="alarm" role="alert" hidden></div>
+<div class="bar">
+ <div class="group" id="looks" role="group" aria-label="Screen"><button data-m="traces">Traces</button><button data-m="paper" aria-label="Paper drum"><span class="long">Paper drum</span><span class="phone short">Drum</span></button><button data-m="map">Map</button></div>
+ <div class="group drum extra" id="psensor" role="group" aria-label="Sensor on the paper"><button id="stack" data-i="-3">Separate</button><button id="both" data-i="-1">Together</button><button id="beside" data-i="-2">Side by side</button></div>
+ <div class="group drum" id="pzoom" role="group" aria-label="Zoom of the paper"><button id="pout" aria-label="Zoom out" title="Zoom out">−</button><select id="plevel" aria-label="Time on the paper" title="Scroll or double-click on the paper to zoom in at that time"></select><button id="pin" aria-label="Zoom in" title="Zoom in">+</button></div>
+ <div class="group traces" id="spans" role="group" aria-label="Time shown"></div>
+ <select id="spick" class="phone traces" aria-label="Time shown"></select><select id="mpick" class="phone atlasonly" aria-label="Earthquakes shown"></select>
+ <div class="group atlasonly" id="mspan" role="group" aria-label="Earthquakes shown"><button data-s="day">Past day</button><button data-s="week">Past 7 days</button><button data-s="hit" title="Up to 31 days back">Detected here</button></div>
+ <div class="group atlasonly extra" id="mgo" role="group" aria-label="Go to"><button data-g="us">US</button><button data-g="world">World</button><button data-g="home">Near home</button></div>
+ <label class="check2 atlasonly extra"><input type="checkbox" id="mf" checked>Fault lines</label><label class="check2 atlasonly extra"><input type="checkbox" id="mp" checked>Plate boundaries</label>
+ <div class="group wave" id="step"><button id="back" title="Earlier">◀ Earlier</button><button id="fwd" title="Later">Later ▶</button></div>
+ <button id="live" class="wave" aria-pressed="true">Live</button>
+ <button id="more" aria-expanded="false">More</button>
+ <label class="wave extra">Filter <select id="filter"><option value="none">None</option><option value="calm">Ringing removed</option><option value="near">Nearby quakes (0.5–3 Hz)</option><option value="far">Distant quakes (10–30 s waves)</option></select></label>
+ <button id="abq" class="traces extra" aria-pressed="false" title="The recording of the Albuquerque Seismological Laboratory, for comparison">Albuquerque</button>
+ <button id="dim" class="wave extra" aria-pressed="false" title="Shaded parts shook here but not in Albuquerque: steps, doors, traffic. This fades them. The recording itself never changes.">Dim local noise</button>
+ <label class="drum extra" id="pinl">Pins <select id="pins"><option value="all">All</option><option value="here">Detected here</option></select></label>
+ <div class="wave extra" id="gains"></div>
+ <span id="say" role="status"></span><button id="suit" class="wave" hidden></button><button id="ptosel" class="drum" hidden>Zoom to selection</button><button id="wipe" hidden>Delete selection</button><span class="grow"></span>
+ <button class="main wave" id="save">Save this</button></div>
+<div id="foot"></div>
+<main>
+ <section id="left" class="card" aria-label="Recordings"><div id="sheet" class="drum"><canvas id="paper"></canvas><canvas id="ink"></canvas><canvas id="mark"></canvas><div id="dtip"></div></div><div id="world" class="atlasonly"><canvas id="wbase"></canvas><canvas id="wtop" role="img" aria-label="Map of USGS earthquakes. The same earthquakes are in the list beside it."></canvas><div id="wtip"></div><div id="pop" class="card" hidden></div><div id="zoom"><button data-z="2" aria-label="Zoom in">+</button><button data-z="0.5" aria-label="Zoom out">−</button></div></div>
+  <div id="key" class="atlasonly"><span><i style="background:#ff5a36"></i>Past hour</span><span><i style="background:#f5a524"></i>Past day</span><span><i style="background:var(--older)"></i>Older</span><span id="khit"></span><span>▲ Nuclear test</span><span><i class="l" style="border-color:var(--fault)"></i>Fault, moved in the past 15,000 years</span><span><i class="l" style="border-color:var(--fault2)"></i>Older or undated fault</span><span><i class="l" style="border-color:var(--plate)"></i>Plate boundary</span><span>Earthquakes, faults (US only) and plates: USGS. Outlines: Natural Earth.</span></div>
+  <div id="plot" class="traces"><canvas id="base"></canvas><canvas id="over"></canvas><div id="tip"></div></div></section>
+ <section id="right">
+  <div id="nowcard" class="card drum"><h2>Right now</h2><canvas id="nowc" role="img" aria-label="The last few minutes from both sensors"></canvas></div>
+  <div id="mapcard" class="card traces"><canvas id="map" aria-label="Map of recent events"></canvas>
+   <div class="legend"><span id="me">◆ You</span><span style="color:var(--orange)">● <span class="muted">Detected here</span></span><span><span style="color:var(--blue)">○</span> Recorded in Albuquerque only</span><span>○ Not recorded clearly</span><span id="small">• Too small and far away to check</span><span>▲ Nuclear test</span></div></div>
+  <div id="listcard" class="card"><div class="tabs" role="tablist"><button role="tab" id="tw" aria-selected="true">World events</button><button role="tab" id="ts" aria-selected="false">Saved</button><button role="tab" id="te" aria-selected="false">Website</button></div><div id="list"></div></div>
+ </section>
+</main>
+<dialog id="dlg"><form method="dialog"><h2>Save this event</h2><p id="dwhen" class="muted"></p>
+ <label>Name<input id="dname" maxlength="120" autocomplete="off"></label>
+ <div class="end"><button value="no" formnovalidate>Cancel</button><button class="main" value="yes">Save</button></div></form></dialog>
+<dialog id="wdlg" style="width:min(620px,92vw)"><form method="dialog"><h2>Write-up</h2><p id="wwhen" class="muted"></p>
+ <label>Name<input id="wname" maxlength="120" autocomplete="off"></label>
+ <label>What happened<textarea id="wnotes" rows="9" maxlength="8000" placeholder="What you saw, what you think caused it, and anything you noticed. Leave a blank line between paragraphs."></textarea></label>
+ <label class="check"><input type="checkbox" id="wpub">Show on the website</label>
+ <div class="end"><button value="no" formnovalidate>Cancel</button><button class="main" value="yes">Save</button></div></form></dialog>
+<dialog id="xdlg"><form method="dialog"><h2 id="xhead"></h2><p id="xwhat"></p><p><b>This cannot be undone.</b> <span id="xkeep"></span></p>
+ <div class="end"><button value="no" autofocus>Cancel</button><button class="risk" value="yes">Delete</button></div></form></dialog>
+<script>
+"use strict";
+const $=id=>document.getElementById(id), css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const C={},colors=()=>["card","line","grid","ink","ink2","blue","orange","aqua","s0","s1","rule","rule2","sea","land","state","border","town","fault","fault2","plate","older","picked"].forEach(k=>C[k]=css("--"+k));colors();
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const ramp=h=>h.map(h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16))),RAMPS=[["#191919","#0e3d7e","#0f4a96","#1757ac","#2370cd","#338ced","#6aabf1","#9dc8f7","#cce3fd"],["#fafcfa","#cce3fd","#9dc8f7","#6aabf1","#338ced","#2370cd","#1757ac","#0f4a96","#0e3d7e"]].map(ramp);let RAMP=RAMPS[0];
+const shade=z=>{const p=z/255*(RAMP.length-1),i=Math.min(RAMP.length-2,p|0),f=p-i;return RAMP[i].map((a,k)=>a+(RAMP[i+1][k]-a)*f)};
+const SPANS=[["2 min",120],["10 min",600],["1 hour",3600],["6 hours",21600],["24 hours",86400]];
+let span=600,end=null,data=null,st=null,quakes=[],saved=[],land=[],picked=null,sel=null,hover=null,tab="w",skew=0,busy=false,paper=false,atlas=false;
+// The event taken from a list or the map, the saved one with the time it marks, and the view to go back to when it is taken off.
+let opened=null,shownSel=null,before=null;
+const now=()=>Date.now()/1000+skew;
+/* ---- every choice on the screen stays until it is changed by hand, also after a reload ---- */
+let choices={};try{choices=JSON.parse(localStorage.getItem("view"))||{}}catch{}
+const keep=o=>{Object.assign(choices,o);try{localStorage.setItem("view",JSON.stringify(choices))}catch{}};
+const forms={},fmt=(t,o)=>(forms[Object.entries(o)]??=new Intl.DateTimeFormat([],o)).format(t*1000);
+// Every time on these pages is UTC, on the 24-hour clock, as in earthquake catalogs. hmu and hmsu say so.
+const iso=t=>new Date(t*1000).toISOString(),hm=t=>iso(t).slice(11,16),hms=t=>iso(t).slice(11,19),hmu=t=>hm(t)+" UTC",hmsu=t=>hms(t)+" UTC";
+const day=t=>fmt(t,{month:"short",day:"numeric",timeZone:"UTC"});
+const get=async u=>{const r=await fetch(u);const j=await r.json();if(!r.ok)throw Error(j.error);return j};
+const pub=()=>!!st?.public;
+/* ---- when a quake's waves were here: measured on our sensors, measured in Albuquerque, or only calculated ---- */
+const WNAME={"P wave":"First waves","main shaking":"Quake begins","surface waves":"Surface waves"},peakAt=m=>m.wave==="surface waves"?m.top:m.at;
+function waves(q){if(pub())return[{t:q.time,by:pinOf(q).by,label:"Time of the event"}];const r=q.result,best={};for(const m of r?.tests??[])if(m.passed&&!(best[m.wave]?.fit>=m.fit))best[m.wave]=m;
+ const L=Object.values(best).map(m=>({t:peakAt(m),by:"here",label:WNAME[m.wave]}));
+ for(const m of r?.abq?.waves??[])if(m.clear&&!m.rival&&!best[m.wave])L.push({t:peakAt(m),by:"abq",label:WNAME[m.wave]+" in Albuquerque"});
+ if(!L.length)for(const[k,l]of[["P","First waves"],["S","S waves"],["surface","Surface waves"]])if(q.arrive[k]!=null)L.push({t:q.arrive[k],by:"math",label:l+", calculated"});return L.sort((a,b)=>a.t-b.t)}
+// The place of the pin: the shaking that was measured. Calculated only for a chosen event that nobody recorded.
+const pinOf=q=>{if(pub())return{t:q.time,by:q.result?.seen?"event":"math"};const p=q.result?.pin;return p?{t:p.at,by:p.by,wave:p.wave}:{t:q.arrive.P??q.arrive.surface,by:"math"}};
+const HUE={here:"orange",event:"orange",abq:"blue",math:"ink2"},DASH={here:[],event:[5,4],abq:[7,4],math:[2,4]};
+const view=()=>{let b=end??(pub()?now()-15:penAt());if(pub())b=Math.floor(b/10)*10;else if(end!=null||!smooth()||!data?.traces[0]?.t){const p=span/tcols();b=Math.ceil(b/p)*p}return[b-span,b]};
+
+/* ---- live samples: fetched several times a second and drawn by a pen that moves evenly ----
+   The pen runs just far enough behind the clock that the next reading has always arrived, so it never has to wait and jump. */
+let lag=.3,late=[],penWas=0,penClock=0;
+const penAt=()=>{const c=now();if(pub())return c;const dt=Math.max(0,Math.min(1,c-penClock)),want=Math.min(.8,Math.max(.12,...late.map(q=>q[1]))+.03);penClock=c;lag+=Math.max(-.15*dt,Math.min(.5*dt,want-lag));
+ const t=c-lag;return penWas=t<penWas&&penWas-t<2?penWas:t};
+// Eases a number on the screen towards its new value, so a change of scale glides.
+const eased={},glide=(k,to,tau)=>{const e=eased[k],t=performance.now();if(!e||t-e.t>1500||e.v===to){eased[k]={v:to,t};return to}e.v+=(to-e.v)*(1-Math.exp((e.t-t)/1000/tau));e.t=t;if(Math.abs(to-e.v)<1e-3*Math.abs(to))e.v=to;return e.v};
+// A smooth curve through every reading. The slope at a reading comes from its two neighbours.
+const joined=(a,b)=>a&&b&&b[0]-a[0]<1.5,slope=(p,i)=>{const a=joined(p[i-1],p[i])?p[i-1]:p[i],b=joined(p[i],p[i+1])?p[i+1]:p[i];return a===b?0:(b[1]-a[1])/(b[0]-a[0])};
+// The readings up to time t, ending with the place on the curve where the pen is.
+function upTo(p,t){let a=0,b=p.length;while(a<b){const m=a+b>>1;p[m][0]<=t?a=m+1:b=m}const q=p.slice(0,a),i=a-1;
+ if(joined(p[i],p[a])){const d=p[a][0]-p[i][0],u=(t-p[i][0])/d,v=1-u;q.push([t,v*v*(1+2*u)*p[i][1]+u*v*v*d*slope(p,i)+u*u*(3-2*u)*p[a][1]-u*u*v*d*slope(p,a)])}return q}
+let vw=[0,1],still=null,fresh=[],painted=0;
+const smooth=()=>!pub()&&!paper&&!atlas&&end==null&&$("filter").value==="none";
+const tail=(r,i)=>r.upto==null?[]:(fresh[i]||[]).filter(s=>s[0]>r.upto);
+async function follow(){let wait=110;
+ if(st&&!pub()&&!document.hidden&&(paper||smooth()))try{
+  const heads=st.sensors.map((_,i)=>fresh[i]?.at(-1)?.[0]??0),d=await get("/api/live?after="+Math.max(0,Math.min(...heads)));
+  const c=now();late=late.filter(q=>q[0]>c-6);for(const h of heads)if(c-h<1.5)late.push([c,c-h]);
+  d.sensors.forEach((n,i)=>{const old=fresh[i]??[],h=old.at(-1)?.[0]??0;fresh[i]=[...old,...n.filter(s=>s[0]>h)].filter(s=>s[0]>d.now-200)})}catch{wait=2000}
+ setTimeout(follow,wait)}
+// The largest swing, leaving out the first 20 s after a break, while a sensor settles.
+function loudest(p,was,ok){let m=0,all=0;for(const[t,v]of p){if(t-was>1.5)ok=t+20;was=t;const a=Math.abs(v);all=Math.max(all,a);if(t>=ok)m=Math.max(m,a)}return[m,all]}
+let cost=0;
+function paint(t){requestAnimationFrame(paint);if(cost>7&&t-painted<Math.min(60,cost*3))return;const from=performance.now(),did=painted;
+ if(paper&&!pub()){painted=t;if(sheet()[1]!==drawnEnd){drum();load()}nowStrip();ink()}else if(data&&smooth()){painted=t;draw()}
+ if(painted!==did)cost+=(performance.now()-from-cost)*.1}
+
+/* ---- traces ---- */
+const PAD={l:12,r:12,b:26,gap:16};
+function size(c){const r=c.getBoundingClientRect(),d=devicePixelRatio||1;const W=Math.round(r.right*d)-Math.round(r.left*d),H=Math.round(r.bottom*d)-Math.round(r.top*d),x=c.getContext("2d");if(x.reset&&c.width===W&&c.height===H)x.reset();else{c.width=W;c.height=H}x.setTransform(d,0,0,d,0,0);return[x,r.width,r.height]}
+const dp=()=>devicePixelRatio||1,snap=x=>Math.round(x*dp())/dp(),thin=()=>Math.max(1,Math.round(1.25*dp()))/dp();
+const tcols=()=>Math.min(4000,Math.max(300,Math.round(($("plot").clientWidth-PAD.l-PAD.r)*dp())));
+// Lines are drawn on whole screen pixels: each column reaches from its lowest to its highest value.
+const bins=n=>({lo:new Float64Array(n).fill(1/0),hi:new Float64Array(n).fill(-1/0)});
+const put=(b,c,lo,hi)=>{if(c>=0&&c<b.lo.length){if(lo<b.lo[c])b.lo[c]=lo;if(hi>b.hi[c])b.hi[c]=hi}};
+function spread(b,r,d,from,len){const n=r.lo.length,N=b.lo.length,k=(d.end-d.start)/n;for(let i=0;i<n;i++)if(r.lo[i]!=null){const s=(d.start+i*k-from)/len*N,e=Math.ceil(s+k/len*N-.01)-1;for(let c=Math.floor(s+.01),z=Math.max(c,e);c<=z;c++)put(b,c,r.lo[i],r.hi[i])}}
+function columns(g,x0,b,Y){const d=dp(),L=Math.round(x0*d),min=Math.max(1,Math.round(1.25*d));g.save();g.setTransform(1,0,0,1,0,0);let p=null;
+ for(let c=0;c<b.lo.length;c++){if(b.lo[c]>b.hi[c]){p=null;continue}const top=Math.round(Y(b.hi[c])*d),low=Math.round(Y(b.lo[c])*d);let y=top,z=low;if(p){y=Math.min(y,p[1]);z=Math.max(z,p[0])}g.fillRect(L+c,y,1,Math.max(min,z-y));p=[top,low]}g.restore()}
+
+/* ---- gain, for each screen and each sensor by itself: automatic (null), fitted to the largest swing ("fit", paper only),
+   or a fixed number of counts until Auto is pressed ---- */
+let gain={traces:[],paper:[]},shownScale=[];
+try{const v=JSON.parse(localStorage.getItem("gain")),ok=(x,fit)=>(x==="fit"?["fit","fit"]:Array.isArray(x)?x:[]).map(n=>n>=1||fit&&n==="fit"?n:null);if(v)gain={traces:ok(v.traces),paper:ok(v.paper,true)}}catch{}
+const look=()=>atlas?"map":paper?"paper":"traces";
+const STEPS=[...Array(8)].flatMap((_,i)=>[1,2,5].map(k=>k*10**i));
+function setGain(i,v){gain[look()][i]=v;try{localStorage.setItem("gain",JSON.stringify(gain))}catch{}buttons();paper?drum():draw()}
+const step=(i,up)=>{const m=shownScale[i]??100;setGain(i,up?STEPS.findLast(s=>s<m*.99)??1:STEPS.find(s=>s>m*1.01)??STEPS.at(-1))};
+const fixed=i=>{const g=gain[look()][i];return g>=1?g:null};
+function gains(){if($("gains").children.length)return;st.sensors.forEach((s,i)=>{const G=el("div","group");G.setAttribute("role","group");G.setAttribute("aria-label",s.name+" gain");G.append(el("span","",s.name+" gain"));
+ for(const[k,l,t,f]of[["less","−","Smaller, for large events",()=>step(i,false)],["auto","Auto","Choose the scale automatically",()=>setGain(i,null)],["fit","Fit largest","Shrink the drawing until the largest event fits",()=>setGain(i,"fit")],["more","+","Larger, for small movements",()=>step(i,true)]]){const b=el("button",k==="fit"?"drum":"",l);b.dataset.k=k;b.title=t;if(k==="less"||k==="more")b.setAttribute("aria-label",(k==="less"?"Smaller ":"Larger ")+s.name);b.onclick=f;G.append(b)}$("gains").append(G)})}
+const X=(t,w)=>PAD.l+(t-vw[0])/(vw[1]-vw[0])*(w-PAD.l-PAD.r);
+const T=(x,w)=>vw[0]+(x-PAD.l)/(w-PAD.l-PAD.r)*(vw[1]-vw[0]);
+function draw(){if(paper||atlas)return;
+ const[g,w,h]=size($("base"));if(!data)return;vw=still??(smooth()?view():[data.start,data.end]);const n=data.traces.length,each=(h-PAD.b-PAD.gap*(n-1))/n;
+ const step=[15,30,60,120,300,600,1800,3600,7200,10800,21600].find(s=>span/s<=9)||21600;
+ g.font="13px system-ui";g.textAlign="center";
+ for(let t=Math.ceil(vw[0]/step)*step;t<vw[1];t+=step){const x=X(t,w);g.fillStyle=C.grid;g.fillRect(snap(x),0,1,h-PAD.b);
+  if(x>62&&x<w-40){g.fillStyle=C.ink2;g.fillText(step<60?hms(t):hm(t),x,h-7)}}
+ g.textAlign="left";g.fillStyle=C.ink2;g.fillText("UTC",8,h-7);
+ data.traces.forEach((r,i)=>{
+  const y=i*(each+PAD.gap),head=22,sh=each*.3,th=each-head-sh-6,mid=snap(y+head+th/2);
+  g.textAlign="left";g.fillStyle=C.ink;g.font="600 14px system-ui";g.fillText(r.name,PAD.l,y+15);
+  const nw=g.measureText(r.name).width;g.font="13px system-ui";g.fillStyle=C.ink2;g.fillText(r.station,PAD.l+nw+8,y+15);
+  const bt=(data.end-data.start)/r.lo.length,live=smooth()&&!still,pt=vw[1],new_=tail(r,i).map(s=>[s[0],s[1]-r.mid]);const big=Math.max(5,r.peak??0,loudest(new_,r.upto??0,r.steady??0)[0]),m=shownScale[i]=fixed(i)??big*1.05;
+  if(!r.lo.length&&!r.t?.length&&!new_.length){g.fillText(r.coming?"Fetching its recording…":r.failed?"Its recording cannot be fetched right now":"No recording in this time",PAD.l,mid);return}
+  g.fillStyle=C.grid;g.fillRect(PAD.l,mid,w-PAD.l-PAD.r,1);
+  g.save();g.beginPath();g.rect(PAD.l,y+head-4,w-PAD.l-PAD.r,th+8);g.clip();g.strokeStyle=g.fillStyle=C.aqua;g.lineWidth=thin();g.lineJoin="round";
+  const M=live?glide("t"+i,m,m>(eased["t"+i]?.v??m)?.12:.6):m,shift=live?r.mid-glide("m"+i,r.mid,1):0,Y=v=>mid-(v+shift)/M*th/2,N=Math.round((w-PAD.l-PAD.r)*dp()),len=vw[1]-vw[0];
+  if(!r.t&&r.lo.length>=N*.9){const b=bins(N);spread(b,r,data,vw[0],len);for(const[t,v]of new_)put(b,Math.floor((t-vw[0])/len*N),v,v);columns(g,PAD.l,b,Y)}
+  else if(r.t){const p=[...points(r,data.start),...new_];pen(g,live?upTo(p,pt):p,t=>X(t,w),Y,C.aqua,vw[0]-1)}
+  else{const bw=bt/len*(w-PAD.l-PAD.r),gap=Math.max(3*bt,1.5);let was=null;const to=(t,y)=>{was!=null&&t-was<gap?g.lineTo(X(t,w),y):g.moveTo(X(t,w),y);was=t};g.beginPath();
+   r.lo.forEach((a,k)=>{const t=data.start+(k+.5)*bt;if(a==null||X(t,w)<-bw)return;to(t,Y(r.hi[k]));to(t,Y(a))});
+   for(const[t,v]of new_)to(t,Y(v));g.stroke()}g.restore();
+  if(live){const e=upTo((fresh[i]??[]).slice(-40),pt).at(-1);if(e&&pt-e[0]<1.5)nib(g,X(e[0],w),Math.max(y+head,Math.min(y+head+th,Y(e[1]-r.mid))),C.aqua)}
+  g.textAlign="right";g.fillStyle=C.ink2;g.fillText("±"+Math.round(m).toLocaleString()+" counts"+(fixed(i)?", fixed gain":"")+(big>m*1.02?", larger swings cut off":""),w-PAD.r,y+15);
+  if(r.spec){const s=r.spec;let o=r.pic;if(!o){o=r.pic=document.createElement("canvas");o.width=s.cols;o.height=s.rows;const z=typeof s.z==="string"?Uint8Array.from(atob(s.z),c=>c.charCodeAt(0)):s.z,q=o.getContext("2d"),im=q.createImageData(s.cols,s.rows);
+   for(let a=0;a<s.rows;a++)for(let b=0;b<s.cols;b++){const l=z[a*s.cols+b],p=((s.rows-1-a)*s.cols+b)*4;if(l){im.data.set(shade(l),p);im.data[p+3]=255}}
+   q.putImageData(im,0,0)}g.imageSmoothingEnabled=true;const sy=y+each-sh;g.save();g.beginPath();g.rect(PAD.l,sy,w-PAD.l-PAD.r,sh);g.clip();g.drawImage(o,X(data.start,w),sy,X(data.end,w)-X(data.start,w),sh);g.restore();
+   g.textAlign="left";g.font="12px system-ui";for(const[f,yy]of[[s.fmax,sy+13],[s.fmin,sy+sh-5]]){const l=(f<1?f.toFixed(2):f.toFixed(1))+" Hz",W=g.measureText(l).width;g.fillStyle=C.card+"cc";g.fillRect(PAD.l,yy-12,W+8,16);g.fillStyle=C.ink;g.fillText(l,PAD.l+4,yy)}}
+ });
+ over()}
+// A marked time stays when the view moves on. It can be saved or deleted only while it is on the screen.
+const seen=(a,b=a)=>{const[s,e]=paper?sheet():end==null?view():vw;return a<=e&&b>=s};
+const marked=()=>sel&&!atlas&&seen(Math.min(...sel),Math.max(...sel))?sel:null;
+const suited=q=>q.km>1500?"far":"near";
+function suit(){const q=atlas?null:quakes.find(q=>q.id===picked),on=q&&!pub()&&$("filter").value!==suited(q)&&seen(pinOf(q).t,Math.max(...waves(q).map(k=>k.t)));$("suit").hidden=!on;if(on){const t=suited(q)==="far"?"Use distant filter":"Use nearby filter";if($("suit").textContent!==t)$("suit").textContent=t}}
+function over(){suit();$("wipe").hidden=!marked()||drag!=null||pdrag!=null||pub()||atlas;if(paper)return drumMarks();const[g,w,h]=size($("over"));if(!data)return;const H=h-PAD.b;
+ if(sel){const a=X(Math.min(...sel),w),b=X(Math.max(...sel),w);g.fillStyle="#338ced33";g.fillRect(a,0,b-a,H);g.fillStyle=C.blue;g.fillRect(a,0,1,H);g.fillRect(b,0,1,H)}
+ if(!pub()){g.fillStyle=shadeOf();for(const[a,b]of bumps)if(b>vw[0]&&a<vw[1]){const x=Math.max(PAD.l,X(a,w)),z=Math.min(w-PAD.r,X(b,w));g.fillRect(x,0,Math.max(2,z-x),H)}}
+ const q=quakes.find(q=>q.id===picked);
+ if(q){g.font="600 13px system-ui";const m=waves(q).filter(k=>k.t>=vw[0]&&k.t<=vw[1]).map(k=>[X(k.t,w),k.label,k.by]);
+  g.lineWidth=2;for(const[x,,by]of m){g.strokeStyle=C[HUE[by]];g.setLineDash(DASH[by]);g.beginPath();g.moveTo(x,22);g.lineTo(x,H);g.stroke()}g.setLineDash([]);
+  m.forEach(([x,l],i)=>{const W=g.measureText(l).width+12,right=x+W+4<(m[i+1]?.[0]??w),x0=right?x+3:Math.max(0,x-W-3),y=24+(right?0:i*22);g.fillStyle=C.card;g.fillRect(x0,y,W,20);g.fillStyle=C.ink;g.fillText(l,x0+6,y+14)})}
+ const tip=$("tip");if(hover!=null&&!drag){const x=X(hover,w);g.fillStyle=C.ink2;g.fillRect(x,0,1,H);
+  const L=[day(hover)+", "+hmsu(hover)];if(!pub()&&bumps.some(([a,b])=>hover>=a&&hover<=b))L.push("Only here, not in Albuquerque:\nsteps, a door or traffic");data.traces.forEach((r,i)=>{const k=Math.floor((hover-data.start)/(data.end-data.start)*r.lo.length),n=r.t?r.t.findIndex(o=>data.start+o>=hover):-1,s=n>=0?data.start+r.t[n]-hover<1.5?[0,r.v[n]+r.mid]:null:hover>data.end||r.t?tail(r,i).findLast(s=>s[0]<=hover):null;if(s)L.push(r.name+": "+Math.round(s[1]-r.mid).toLocaleString());else if(r.lo[k]!=null)L.push(r.name+": "+Math.round(Math.abs(r.hi[k])>Math.abs(r.lo[k])?r.hi[k]:r.lo[k]).toLocaleString())});
+  tip.textContent=L.join("\n");tip.style.display="block";tip.style.left=Math.min(x+12,w-tip.offsetWidth-4)+"px";tip.style.top="50px"}else tip.style.display="none"}
+let drag=null;const ov=$("over"),px=e=>{const r=ov.getBoundingClientRect();return[Math.min(r.width-PAD.r,Math.max(PAD.l,e.clientX-r.left)),r.width]};
+let tap=null;
+const grab=e=>{ov.setPointerCapture(e.pointerId);drag=T(...px(tap??e));tap=sel=null;if(end==null)freeze()};
+ov.onpointerdown=e=>{if(!data)return;if(e.pointerType==="touch"){tap=e;return}grab(e)};
+ov.onpointermove=e=>{if(!data)return;if(tap){if(Math.abs(e.clientX-tap.clientX)<10)return;grab(e)}const t=T(...px(e));if(drag!=null)sel=[drag,t];hover=t;over()};
+ov.onpointercancel=()=>{tap=drag=hover=null;over()};
+ov.onpointerup=e=>{if(tap){tap=null;hover=T(...px(e));if(sel){sel=null;$("say").textContent=""}over();return}if(sel&&Math.abs(sel[1]-sel[0])<span/200)sel=null;drag=null;over();$("say").textContent=sel?"Selected "+hms(Math.min(...sel))+" to "+hmsu(Math.max(...sel)):""};
+ov.onpointerleave=e=>{if(e.pointerType==="touch")return;hover=null;over()};
+function freeze(){if(data){still=vw;end=vw[1]}else end=now();buttons()}
+// Shaking that was only here, such as steps and doors. Shaded, or faded when "Dim local noise" is on. Never on the website.
+let again=false,abq=false,more=0,bumps=[],dim=false,bumpRun=0;
+async function bumpLoad(){if(pub()||atlas||!st)return;const[a,b]=paper?sheet():view(),run=++bumpRun;try{const d=await get(`/api/local?start=${a}&end=${Math.min(b,now())}`);if(run===bumpRun){bumps=d;over()}}catch{}}
+const shadeOf=()=>dim?C.card+"cc":C.ink2+"3d";
+let bumpKey="",bumpAt=0;
+async function load(){if(atlas)return;const key=[paper,level,end,pend,span].join();if(key!==bumpKey||Date.now()-bumpAt>30000){bumpKey=key;bumpAt=Date.now();bumpLoad()}if(paper)return drumLoad();if(busy){again=true;return}busy=true;again=false;const[a,b]=view();
+ try{const d=await get(`/api/traces?start=${a}&end=${b}&bins=${pub()?1000:tcols()+"&fine=1"}&filter=${$("filter").value}&spec=1${abq&&!pub()?"&abq=1":""}`);data=d;still=null;draw();clearTimeout(more);if(end!=null&&d.traces.some(r=>r.coming))more=setTimeout(load,3000);if($("say").dataset.err){$("say").textContent="";delete $("say").dataset.err}}
+ catch(e){$("say").textContent="The recorder is not answering.";$("say").dataset.err=1}busy=false;if(again)load()}
+
+/* ---- map and lists ---- */
+let spots=[];
+// The same events as the map's past 7 days. One chosen on the map stays, also when it is older.
+const listed=()=>{const t=now();return quakes.filter(q=>t-q.time<7*86400||q.id===picked)};
+function map(){if(paper||atlas)return;const[g,w,h]=size($("map")),P=(x,y)=>[(x+180)/360*w,(90-y)/180*h];
+ g.fillStyle=C.line;for(const r of land){g.beginPath();r.forEach((p,i)=>i?g.lineTo(...P(...p)):g.moveTo(...P(...p)));g.fill()}
+ spots=[];for(const q of listed().reverse().sort((a,b)=>a.checked-b.checked)){const[x,y]=P(q.lon,q.lat),small=!q.checked&&q.id!==picked,r=q.nuclear?7:small?1.7:Math.max(3,(q.mag-2)*1.9),hit=q.result?.seen;spots.push([x,y,small?6:Math.max(r,10),q.id]);
+  if(small){g.beginPath();g.arc(x,y,r,0,7);g.fillStyle=C.ink2;g.fill();continue}
+  g.beginPath();if(q.nuclear){g.moveTo(x,y-r);g.lineTo(x+r,y+r*.8);g.lineTo(x-r,y+r*.8);g.closePath()}else g.arc(x,y,r,0,7);
+  if(hit){g.fillStyle=C.orange;g.fill()}g.strokeStyle=q.id===picked?C.picked:hit?C.card:q.result&&heard(q.result)?C.blue:C.ink2;g.lineWidth=q.id===picked?3:hit||!q.result||!heard(q.result)?1.4:2.2;g.stroke()}
+ if(st&&!pub()){const[x,y]=P(st.lon,st.lat);g.fillStyle=C.ink;g.beginPath();g.moveTo(x,y-6);g.lineTo(x+6,y);g.lineTo(x,y+6);g.lineTo(x-6,y);g.fill();g.strokeStyle=C.card;g.lineWidth=1.5;g.stroke()}}
+$("map").onclick=e=>{const r=$("map").getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;const s=spots.map(s=>[Math.hypot(s[0]-x,s[1]-y),s]).filter(s=>s[0]<=s[1][2]).sort((a,b)=>a[0]-b[0])[0];if(s)pick(s[1][3])};
+const away=q=>pub()?"":` · ${q.km.toLocaleString()} km away`;
+// When the result comes. The website holds every result back equally long, because the moment of a check would tell the distance.
+const due=q=>{const t=q.time+(pub()?9000:q.km/2.5+480);return t>now()?"result at about "+hmu(t):"result expected soon"},big=t=>t[0].toUpperCase()+t.slice(1);
+function said(q){if(pub()&&!q.done)return q.checked?big(due(q)):"Not checked: too small";if(!q.checked)return"Not checked: too small and too far away";if(!q.done){const t=q.arrive.P??q.arrive.surface;return t>now()?`First waves expected ${hmu(t)}, ${due(q)}`:"Waves arriving, "+due(q)}
+ return q.result?.state==="detected"&&q.result.chance?`${oneIn(q.result.chance)} chance of an accident`:STATE[q.result?.state]??(q.result?"Waiting for Albuquerque's recording":"No recording to check")}
+/* ---- how a detection is decided, step by step, with every number that went into it ---- */
+const STATE={detected:"Detected here",different:"Recorded in Albuquerque, not found here",noisy:"Recorded in Albuquerque, too noisy here to tell",short:"Recorded in Albuquerque, too little recording here to tell",quiet:"Nothing clear in Albuquerque",other:"Hidden behind a stronger quake"};
+// Whether the Albuquerque station recorded it. The website gets one number instead of the list of waves.
+const heard=r=>pub()?!!r.abq_seen:!!r.abq?.seen;
+const oneIn=c=>"1 in "+(+(1/c).toPrecision(2)).toLocaleString();
+const lvl=q=>q.result?.seen?el("span","lvl high","Detected"):null;
+const WAVE={"P wave":"first waves","main shaking":"main shaking","surface waves":"surface waves"};
+// Visitors of the website get no times, no kinds of waves and no distances, because those would give away where the sensors are.
+function steps(q){const r=q.result,L=[],x=n=>n.toLocaleString()+"×";if(!r||!("state"in r))return L;const P=pub(),W=m=>WAVE[m.wave],list=a=>a.length<2?a.join(""):a.slice(0,-1).join(", ")+" and "+a.at(-1);
+ if(P)L.push(["Predicted","from the place, depth and time of the quake, the program works out when each kind of wave is due."]);
+ else L.push(["Predicted",`${q.km.toLocaleString()} km away${q.depth==null?"":" and "+Math.round(q.depth)+" km deep"}, so due here: `+list(r.due.map(([w,a,b])=>`${WAVE[w]} ${hms(a)} to ${hms(b)}`))+" UTC."]);
+ if(r.state==null){L.push(["Albuquerque","its recording has not arrived yet. Nothing is decided without it."]);return L}
+ if(P)L.push(["Albuquerque",r.abq_seen?`the professional station there recorded it, ${x(r.abq)} its background.`:`the professional station there recorded nothing clear (${x(r.abq)} its background).`]);
+ else L.push(["Albuquerque",r.abq.waves.map(m=>m.rival?`${W(m)} hidden by ${m.rival.mag==null?"another event":"M"+m.rival.mag.toFixed(1)}, ${m.rival.place}`:m.clear?`${W(m)} recorded at ${hmsu(peakAt(m))}, ${x(m.ratio)} its background`:`${W(m)} not clear, ${x(m.ratio)} its background`).join("; ")+"."]);
+ const strong=P?null:r.due.map(([w])=>`${WAVE[w]} `+list(r.here.filter(m=>m.wave===w).map(m=>`${x(m.ratio)} ${m.sensor.toLowerCase()}`)));
+ L.push(["Shaking here",(P?`the ${r.sensor.toLowerCase()} sensor reached ${x(r.ratio)}`:"the strongest while they were due was "+strong.join("; ")+", against")+" the usual background. That alone never counts, because a truck can do it too."]);
+ if(!P&&!r.tests.length){L.push(["Test",r.state==="short"?"there is no recording here to compare with.":"none, because Albuquerque has no clear wave to look for."]);if(r.state!=="short")L.push(["Result","not detected. Any shaking here at that time was something else, or too weak to tell."])}
+ else if(P&&r.fit==null)L.push(["Test","none, because Albuquerque has no clear wave to look for."],["Result","not detected."]);
+ else if(P)L.push(["Test",`the waves from Albuquerque were compared with ours at the moment they were due, and at all other moments of the day before. The best correlation was ${r.fit}, where 1 is the same shape.`]);
+ else L.push(["Test","correlation with Albuquerque's waves (1 is the same shape), and how many other moments of the day before did as well:",r.tests.map(m=>`${m.sensor}, ${W(m)}: ${m.fit.toFixed(2)}. ${m.alike[0]?m.alike[0].toLocaleString():"None"} of ${m.alike[1].toLocaleString()}.${m.passed?" Passed.":""}`)]);
+ const c=r.chance,n=P?0:r.tests.length;if(c!=null)L.push(["Result",(c>=.5?"background alone does this well most of the time":`the chance that background alone does this well is ${oneIn(c)}`)+(n>1?`, counting all ${n} comparisons`:"")+`. The limit is 1 in 200. `+({detected:"Detected.",noisy:"Not detected, but it was too noisy here to tell.",short:"There is too little recording from before to decide.",quiet:"Not detected."}[r.state]??"Not detected.")]);
+ return L}
+function whyEl(q){const R=steps(q);if(!R.length)return null;const u=el("ol","why");for(const[a,b,more]of R){const l=el("li"),t=el("span");t.append(el("b","",a+": "),b);if(more)for(const m of more)t.append(el("small","",m));l.append(t);u.append(l)}
+ if(q.nuclear&&!q.result.seen)u.append(el("li","note","Nuclear tests always stay in this list, whatever the result."));return u}
+function list(){if(tab==="e")return;if(atlas&&tab==="w")return mapList();const L=$("list"),top=L.scrollTop;L.textContent="";
+ const add=(a,b,c,on,f,n,on2)=>{const r=el("button","row"+(on?" on":"")),t=el("span","",b);if(n)t.prepend(el("span",on2?"tag abq"+(on2==="wait"?" wait":""):"tag",n));const m=el("small","",c);r.append(el("span","mag num",a),t,m);r.onclick=f;L.append(r);return r};
+ if(tab==="w"){if(st?.world.error)L.append(el("div","empty","The world list could not be updated. Check the internet connection."));
+  const all=listed();if(!all.length&&!st?.world.error)L.append(el("div","empty",st?.world.updated?"No events in the list this week.":"Getting the world list…"));
+  if(st?.world.nuclear&&!st.world.error)L.append(el("div","empty","Earthquakes are up to date, but nuclear tests could not be looked up. The program keeps trying."));
+  for(const q of all){add(q.nuclear?"▲":q.mag?.toFixed(1)??"–",(q.nuclear?"Nuclear test: ":"")+q.place,`${day(q.time)}, ${hmu(q.time)}${away(q)} · ${said(q)}`,q.id===picked,()=>pick(q.id),paper&&marks.indexOf(q)+1,!q.result?.seen&&(pinOf(q).by==="abq"||"wait")).lastChild.prepend(lvl(q)??"");if(q.id===picked){L.append(whyEl(q)??"");const b=el("button","","Show on the graph");b.id="togo";b.onclick=()=>$("left").scrollIntoView({behavior:"smooth"});L.append(b)}}}
+ else{if(!saved.length)L.append(el("div","empty","Nothing saved yet. Drag across the recording to choose a time, then press Save this."));
+  for(const s of saved){add("★",s.title,`${day(s.start)}, ${hmu(s.start)} · ${Math.max(1,Math.round((s.end-s.start)/60))} min · ${s.public?"On the website":"Private"}`,s.id===opened,()=>s.id===opened?off():show(s.start,s.end,s.quake?.id??null,s.id));
+   const w=el("div","srow"),b=el("button","","Write-up");b.onclick=()=>writeup(s);const x=el("button","","Delete");x.setAttribute("aria-label","Delete "+s.title);x.onclick=()=>dropEvent(s);const r=L.lastChild;r.replaceWith(w);w.append(r,b,x)}}
+ L.scrollTop=top}
+// Moves the screen to a time. The time span, zoom, filter and gain stay as they are.
+function aimAt(a,b){if(paper){const[s,e]=sheet(),tot=e-s;if(a<s||Math.min(b,a+tot/2)>e)sheetAt(b-a>tot?a+tot*.35:(a+b)/2)}
+ else end=Math.min(now(),(b-a)*1.2<=span?(a+b)/2+span/2:a+span*.9)}
+function show(a,b,quake,save){if(picked==null&&opened==null)before={end,pend,sel};picked=quake;opened=save;sel=shownSel=save&&(paper||!quakes.some(k=>k.id===quake))?[a,b]:null;aimAt(a,b);$("say").textContent="";buttons();load();map();list();reveal();if(paper)drum()}
+// Scrolls the list so that the reasons under the chosen event can be read.
+function reveal(){const L=$("list"),w=L.querySelector(".why");if(!w)return;const a=L.getBoundingClientRect(),r=w.previousSibling.getBoundingClientRect(),z=w.getBoundingClientRect();if(z.bottom>a.bottom||r.top<a.top)L.scrollTop+=Math.min(r.top-a.top,Math.max(z.bottom-a.bottom,r.top<a.top?r.top-a.top:0))}
+function showQuake(q){if(pub())return show(q.time,q.time+3000,q.id,null);const w=waves(q).map(k=>k.t),first=w[0],last=w.at(-1)+(q.km>1500?900:120),pin=pinOf(q).t;show((last-first)*1.2>(paper?NR*LN:span)?pin:first,last,q.id,null)}
+// Takes the event off, and goes back to the view from before it was chosen unless the view was moved since.
+function off(){picked=opened=null;if(sel===shownSel)sel=null;if(before){({end,pend}=before);sel??=before.sel;before=null}buttons();load();map();list();over();if(paper)drum()}
+function pick(id){const q=quakes.find(q=>q.id===id);id===picked?off():showQuake(q)}
+
+/* ---- paper drum: 24 lines of an hour, or fewer and shorter lines when zoomed in ---- */
+const LEVELS=[["24 hours",24,3600],["12 hours",12,3600],["6 hours",12,1800],["3 hours",12,900],["1 hour",12,300],["20 min",10,120],["10 min",10,60]];
+// Seconds between grid lines and between their labels, for each line length.
+const TICKS={3600:[300,600],1800:[300,300],900:[60,180],300:[30,60],120:[10,30],60:[5,10]};
+let pins="all",level=0,NR=24,LN=3600,drawnEnd=0,pdrag=null,sensor=-3,pend=null,rows=new Map(),marks=[],drumRun=0,recent=null;
+const HOUR=3600,oldest=()=>now()-(pub()?8*86400-HOUR:1e9);
+const sheet=()=>{const e=Math.ceil((pend??penAt())/LN)*LN;return[e-NR*LN,e]};
+const endAt=e=>{pend=e>=now()?null:e};
+const sheetAt=t=>endAt(Math.ceil((t+NR*LN/2)/LN)*LN);
+function setLevel(n){level=Math.max(0,Math.min(LEVELS.length-1,n));[,NR,LN]=LEVELS[level];try{localStorage.setItem("paperzoom",level)}catch{}}
+// Zooms in or out. A time given stays at about the same height on the paper; without one, the live end or the middle stays.
+function zoomPaper(n,t){if(n<0||n>=LEVELS.length||n===level)return;const[a,b]=sheet();if(t==null&&pend!=null)t=(a+b)/2;const f=t==null?0:(t-a)/(b-a);setLevel(n);
+ if(t!=null)endAt((Math.floor(t/LN)+NR-Math.min(NR-1,Math.floor(f*NR)))*LN);buttons();drum();load()}
+function zoomToSel(){const a=Math.min(...sel),b=Math.max(...sel);for(let n=LEVELS.length-1;n>=0;n--){setLevel(n);sheetAt((a+b)/2);const[x,y]=sheet();if(x<=a&&y>=b)break}buttons();drum();load()}
+// The sheets on the paper, each with its sensors: one above the other as on Traces (-3), all together on one (-1), side by side (-2) where there is room, or one sensor.
+const panels=w=>{const all=st?st.sensors.map((_,i)=>i):[0];return sensor>=0?[[sensor]]:sensor===-3||sensor===-2&&w>=700?all.map(i=>[i]):[all]};
+const GAP=28,UNDER=38,geo=(w,h)=>{const L=LN<3600?72:w<600?54:66,R=14,T=54,P=panels(w),tall=sensor===-3?P.length:1,n=P.length/tall,W=Math.floor((w-L-R-GAP*(n-1))/n*dp())/dp(),rh=(h-T-(tall>1?14:30)-UNDER*(tall-1))/NR/tall;
+ return{L,W,P,rh,tall,at:j=>snap(L+(tall>1?0:j*(W+GAP))),top:j=>tall>1?T+j*(rh*NR+UNDER):T,room:rh*NR+(tall>1?10:30)}};
+const spot=(t,w,h,j=0)=>{const q=geo(w,h),s=t-sheet()[0],i=Math.floor(s/LN);return[q.at(j)+(s/LN-i)*q.W,q.top(j)+(i+.5)*q.rh,q.rh]};
+const hourKey=t=>t+"|"+LN+$("filter").value;
+async function drumLoad(){const run=++drumRun,ln=LN,[a,b]=sheet(),f=$("filter").value,t1=pub()?Math.floor((now()-15)/10)*10:now(),todo=[],box=$("sheet"),n=pub()?1000:Math.min(4000,Math.max(300,Math.round(geo(box.clientWidth,box.clientHeight).W*dp())));
+ for(let t=b-ln;t>=a;t-=ln)if(t<t1&&t>oldest()&&!(rows.get(hourKey(t))?.done&&rows.get(hourKey(t)).n===n))todo.push(t);
+ const ask=(x,y,n,f)=>get(`/api/traces?start=${x}&end=${y}&bins=${n}&filter=${f}&spec=0${pub()?"":"&fine=1"}`);
+ const work=async()=>{while(todo.length&&run===drumRun){const t=todo.shift(),e=Math.min(t+ln,t1),d=pub()?await ask(e-ln,e,n,f):await ask(t,t+ln,n,f);rows.set(t+"|"+ln+f,{...d,n,done:t+ln+30<t1});if(run===drumRun)drum()}};
+ try{const span=pub()?600:180;await Promise.all([pub()&&ask(t1-span,t1,600,"none").then(d=>{recent=d;nowStrip()}),work(),work(),work()]);
+  while(rows.size>400)rows.delete(rows.keys().next().value);
+  if($("say").dataset.err){$("say").textContent="";delete $("say").dataset.err}}
+ catch(e){$("say").textContent="The recorder is not answering.";$("say").dataset.err=1}
+ if(run===drumRun)drum()}
+// While the pen writes, the automatic scale stays put until the background has really changed.
+let kept={};
+const steady=(s,m)=>{const k=[level,pend??"live",$("filter").value].join(),q=kept[s];if(!q||q.k!==k||m>q.m*1.25||m<q.m*.75)kept[s]={k,m};return kept[s].m};
+function drum(){if(!paper||!st)return;const[g,w,h]=size($("paper")),{L,W,P,rh,at,top,tall,room}=geo(w,h),[a,b]=sheet(),own=writing()?Math.floor(penAt()/LN)*LN:null;drawnEnd=b;
+ const[grid,lab]=TICKS[LN];g.font="13px system-ui";g.textAlign="right";g.fillStyle=C.ink2;g.fillText("UTC",L-9,LN<3600?26:43);if(LN<3600){g.font="600 13px system-ui";g.textAlign="right";g.fillStyle=C.ink;g.fillText(day(a),L-9,43)}
+ // Low lines have no room for a label each. Midnight keeps its own.
+ const every=Math.ceil(15/rh),lines=[...Array(NR)].map((_,i)=>{const t=a+i*LN;return[t,t%86400<LN]}),night=lines.findIndex(q=>q[1]);
+ for(let j=0;j<tall;j++)lines.forEach(([t,mid],i)=>{if(!mid&&((i-Math.max(0,night))%every||night>=0&&Math.abs(i-night)<every))return;
+  g.textAlign="right";g.fillStyle=mid?C.ink:C.ink2;g.font=(mid?"600 ":"")+"13px system-ui";g.fillText(mid||!i&&LN===3600?day(t):hm(t),L-9,top(j)+(i+.5)*rh+4)});
+ P.forEach((group,j)=>{const x0=at(j),T=top(j),low=tall>1&&j,hy=low?T-13:18;let head=x0,none=true;
+  g.font="13px system-ui";for(let m=0;m<=LN;m+=grid){const x=x0+m/LN*W,step=W<400&&LN/lab>4?lab*2:lab;g.fillStyle=m%lab?C.rule2:C.rule;g.fillRect(snap(x),T-4,1,room-2);
+   if(m%step===0&&!low){g.fillStyle=C.ink2;g.textAlign=m===LN?"right":m?"center":"left";g.fillText(!m?"0":LN>=300?m/60+" min":m+" s",m===LN?x+8:x,43)}}
+  // Where the waves of two sensors cross, their colors mix, so neither hides the other.
+  for(const s of group){const shown=[];for(let i=0;i<NR;i++){const t=a+i*LN,d=rows.get(hourKey(t)),r=d?.traces[s];if(r?.lo.length||r?.t?.length){shown.push([t,d,r,T+(i+.5)*rh]);
+   if(r.loud==null){const v=(r.t?[...r.v]:[...r.lo,...r.hi].filter(x=>x!=null)).map(Math.abs).sort((x,y)=>x-y);r.loud=(v[v.length>>1]??0)*2;r.full=r.t?v.length/LN/8:v.length/2/r.lo.length;r.peak??=v.at(-1)??0}}}
+  // m is the swing that fills half a line. Automatic: one scale for the whole sheet, set by the ordinary background, so big events stand out.
+  const long=shown.filter(q=>q[2].full>.1),loud=(long.length?long:shown).map(q=>q[2].loud).sort((x,y)=>x-y),big=Math.max(0,...shown.map(q=>q[2].peak)),m=shownScale[s]=fixed(s)??(gain.paper[s]==="fit"?Math.max(5,big/2):steady(s,Math.max(loud[loud.length>>1]??5,3)*1.8));
+  g.textAlign="left";g.font="600 14px system-ui";const name=st.sensors[s].name,small=W<700&&group.length>1||W<400;g.fillStyle=C["s"+s];g.fillRect(head,hy-10,11,11);g.fillStyle=C.ink;g.fillText(name,head+=16,hy);head+=g.measureText(name).width+8;
+  if(tall>1&&!small){const l=st.sensors[s].station??"";g.font="13px system-ui";g.fillStyle=C.ink2;g.fillText(l,head,hy);head+=l&&g.measureText(l).width+12}
+  if(shown.length){none=false;const l=(small?"±":"line height ±")+Math.round(m).toLocaleString()+(small?"":" counts")+(big>m*4.8?small?", cut off":", largest event cut off":"");g.font="13px system-ui";g.fillStyle=C.ink2;g.fillText(l,head,hy);head+=g.measureText(l).width+(small?10:24)}
+  g.save();g.beginPath();g.rect(x0-1,T-6,W+2,room);g.clip();g.globalCompositeOperation=light()?"multiply":"screen";g.fillStyle=C["s"+s];for(const[t,d,r,mid]of shown){if(t===own)continue;const more=writing()&&!d.done?tail(r,s).filter(q=>q[0]<t+LN).map(q=>[q[0],q[1]-r.mid]):[];if(r.t){pen(g,[...points(r,d.start),...more],s=>x0+(s-t)/LN*W,penY(mid,rh,m),C["s"+s]);continue}const q=bins(Math.round(W*dp()));spread(q,r,d,t,LN);for(const[k,v]of more)put(q,Math.floor((k-t)/LN*q.lo.length),v,v);columns(g,x0,q,penY(mid,rh,m))}g.restore()}
+  if(none){g.fillStyle=C.ink2;g.font="13px system-ui";g.fillText(!rows.size?"Drawing the paper…":"No recording in this time",x0+10,T+rh*1.5)}});
+ const first=q=>pinOf(q).t,was=marks.map(q=>q.id).join();
+ marks=quakes.filter(q=>{const t=first(q);return t>=a&&t<Math.min(b,now())&&(q.id===picked||(pub()?q.result?.seen||q.checked&&!q.done:q.result?.pin&&(pins==="all"||q.result.seen)))}).sort((x,y)=>first(x)-first(y));
+ if(marks.map(q=>q.id).join()!==was)list();drumMarks()}
+// The newest samples of the current hour, added to the paper between reloads.
+const penY=(mid,rh,m)=>v=>mid-Math.max(-2.4,Math.min(2.4,v/m/2))*rh;
+// Joins the samples with a line, for short lines where every sample has room.
+function pen(g,p,X,Y,color,from=-1/0){g.strokeStyle=color;g.lineWidth=thin();g.lineJoin=g.lineCap="round";g.beginPath();const n=p.length,curve=n>2&&(X(p[n-1][0])-X(p[0][0]))*dp()/n>=1.4;let was=0;
+ for(let i=0;i<n;i++){const[t,v]=p[i];if(t<from)continue;const s=curve?slope(p,i):0;if(i&&p[i-1][0]>=from&&joined(p[i-1],p[i])){if(curve){const[a,b]=p[i-1],d=(t-a)/3;g.bezierCurveTo(X(a+d),Y(b+was*d),X(t-d),Y(v-s*d),X(t),Y(v))}else g.lineTo(X(t),Y(v))}else g.moveTo(X(t),Y(v));was=s}g.stroke()}
+const points=(r,start)=>r.pts??=r.t.map((o,k)=>[start+o,r.v[k]]);
+// The tip of the pen.
+function nib(g,x,y,color){g.beginPath();g.arc(x,y,4,0,7);g.fillStyle=color;g.fill();g.strokeStyle=C.card;g.lineWidth=1.5;g.stroke()}
+const writing=()=>!pub()&&pend==null&&$("filter").value==="none";
+// The line being written now, with the pens at its end. The paper below holds the finished lines.
+function ink(){const[g,w,h]=size($("ink"));if(!st||!writing())return;const pt=penAt(),{W,P,rh,at,top,room}=geo(w,h),t=Math.floor(pt/LN)*LN,N=Math.round(W*dp());if(t<sheet()[0]||t>=sheet()[1])return;
+ P.forEach((group,j)=>{const T=top(j),y=T+((t-sheet()[0])/LN+.5)*rh,X=k=>at(j)+(k-t)/LN*W,tips=[];
+  for(const s of group){const d=rows.get(hourKey(t)),r=d?.traces[s],all=fresh[s]??[],p=all.filter(q=>q[0]>=t&&q[0]>(r?.upto??0));if(!all.length&&!r)continue;
+   const want=r?.mid??eased["d"+s]?.v??all.map(q=>q[1]).sort((a,b)=>a-b)[all.length>>1]??0,mid=glide("d"+s,want,2),Y=penY(y,rh,shownScale[s]??100),off=(r?.mid??0)-mid;
+   g.save();g.beginPath();g.rect(at(j)-1,T-6,W+2,room);g.clip();g.globalCompositeOperation=light()?"multiply":"screen";g.fillStyle=C["s"+s];
+   if(r?.t||!r?.lo.length&&LN*8<3*N)pen(g,upTo([...(r?.t?points(r,d.start):[]),...p.map(([k,v])=>[k,v-(r?.mid??0)])],pt),X,v=>Y(v+off),C["s"+s]);
+   else{const q=bins(N);if(r)spread(q,r,d,t,LN);for(const[k,v]of p)if(k<=pt)put(q,Math.floor((k-t)/LN*N),v-(r?.mid??0),v-(r?.mid??0));columns(g,at(j),q,v=>Y(v+off))}g.restore();
+   const e=upTo(all.slice(-40),pt).at(-1);if(e&&e[0]>=t)tips.push([X(e[0]),Y(e[1]-mid),C["s"+s]])}
+  if(!tips.length)return;const x0=Math.max(...tips.map(q=>q[0])),end=x0>at(j)+W-42;for(const q of tips)nib(g,...q);
+  g.fillStyle=C.orange;g.font="600 12px system-ui";g.textAlign=end?"right":"left";g.strokeStyle=C.card;g.lineWidth=3;g.lineJoin="round";const x=x0+(end?-9:9);g.strokeText("now",x,y+4);g.fillText("now",x,y+4)})}
+function drumMarks(){suit();$("wipe").hidden=!marked()||pdrag!=null||pub()||atlas;$("ptosel").hidden=!marked()||pdrag!=null||level===LEVELS.length-1;if(!st)return;const[g,w,h]=size($("mark")),{W,P,rh,at,top:from}=geo(w,h),[a,b]=sheet(),q=quakes.find(q=>q.id===picked);
+ P.forEach((_,j)=>{const L=at(j),T=from(j);
+  if(aim?.until>Date.now()&&aim.t>=a&&aim.t<b){const[x,y]=spot(aim.t,w,h,j);g.fillStyle=C.ink;g.fillRect(snap(x)-1,y-rh*.5,2,rh);g.font="600 12px system-ui";g.textAlign=x>L+W-90?"right":"left";g.fillText(hmsu(aim.t),x+(x>L+W-90?-6:6),y-rh*.5+10)}
+  if(sel){const s=Math.max(a,Math.min(...sel)),e=Math.min(b,Math.max(...sel));g.fillStyle="#1b64be33";for(let t=Math.floor(s/LN)*LN;t<e;t+=LN){const x=L+(Math.max(s,t)-t)/LN*W,z=L+(Math.min(e,t+LN)-t)/LN*W;g.fillRect(x,T+(t-a)/LN*rh,Math.max(2,z-x),rh)}}
+  if(!pub()){g.fillStyle=shadeOf();for(const[s0,e0]of bumps){const s=Math.max(a,s0),e=Math.min(b,e0);if(e>s)for(let t=Math.floor(s/LN)*LN;t<e;t+=LN){const x=L+(Math.max(s,t)-t)/LN*W,z=L+(Math.min(e,t+LN)-t)/LN*W;g.fillRect(x,T+(t-a)/LN*rh,Math.max(2,z-x),rh)}}}
+  g.strokeStyle=C.orange;g.lineWidth=2;
+  if(q&&!pub())for(const{t,by,label:l}of waves(q)){if(t<a||t>=b||Math.abs(t-pinOf(q).t)<LN/60)continue;const[x,y]=spot(t,w,h,j);g.strokeStyle=C[HUE[by]];g.beginPath();g.moveTo(x,y-rh*.55);g.lineTo(x,y+rh*.5);g.stroke();
+   g.font="600 12px system-ui";const W2=g.measureText(l).width+8,x0=Math.min(x+3,L+W+10-W2);g.fillStyle=C.card+"e6";g.fillRect(x0,y-rh*.62,W2,16);g.fillStyle=C[HUE[by]];g.textAlign="left";g.fillText(l,x0+4,y-rh*.62+12)}
+  marks.forEach((q,i)=>{const p=pinOf(q),[x,y]=spot(p.t,w,h,j),on=q.id===picked,r=on?12:10,ring=C[HUE[p.by]],top=y-Math.max(rh*.75,14);g.strokeStyle=ring;g.setLineDash(p.by==="math"?[2,3]:[]);g.beginPath();g.moveTo(x,top);g.lineTo(x,y+rh*.5);g.stroke();g.beginPath();g.arc(x,top,r,0,7);const low=p.by==="abq"||p.by==="math";g.fillStyle=low?C.card:C.orange;g.fill();if(low)g.stroke();g.setLineDash([]);if(on){g.strokeStyle=C.ink;g.stroke()}
+   g.fillStyle=low?C.ink:"#fff";g.textAlign="center";g.font="700 13px system-ui";g.fillText(i+1,x,top+4.5)})})}
+function nowStrip(){if(!paper)return;
+ if(!pub()){const[g,w,h]=size($("nowc")),e=penAt(),n=st?.sensors.length??0;for(let i=0;i<n;i++){const H=h/n,y=i*H,p=upTo((fresh[i]??[]).filter(s=>s[0]>e-181),e);
+  if(i){g.fillStyle=C.grid;g.fillRect(0,y,w,1)}g.fillStyle=C.ink;g.font="600 13px system-ui";g.fillText(st.sensors[i].name,0,y+17);if(!p.length){g.fillStyle=C.ink2;g.font="13px system-ui";g.fillText("No recent data",0,y+H/2+8);continue}
+  const v=p.map(s=>s[1]).sort((a,b)=>a-b),mid=glide("n"+i,v[v.length>>1],1),L=loudest(p.map(s=>[s[0],s[1]-mid]),0,0),to=Math.max(5,L[0]||L[1]),m=glide("k"+i,to,to>(eased["k"+i]?.v??to)?.12:.6);g.strokeStyle=C["s"+i];g.lineWidth=1.3;g.save();g.beginPath();g.rect(0,y+20,w,H-20);g.clip();g.beginPath();
+  p.forEach(([t,s],j)=>{const x=(t-e+180)/180*(w-6),z=y+H/2+9-(s-mid)/m*(H/2-12);j&&t-p[j-1][0]<1.5?g.lineTo(x,z):g.moveTo(x,z)});g.stroke();g.restore();const q=p.at(-1);if(e-q[0]<1.5)nib(g,(q[0]-e+180)/180*(w-6),y+H/2+9-(q[1]-mid)/m*(H/2-12),C["s"+i])}return}
+ if(!recent)return;const[g,w,h]=size($("nowc"));recent.traces.forEach((r,i)=>{const H=h/recent.traces.length,y=i*H,v=[...r.lo,...r.hi].filter(x=>x!=null).map(Math.abs);
+  if(i){g.fillStyle=C.grid;g.fillRect(0,y,w,1)}g.fillStyle=C.ink;g.font="600 13px system-ui";g.fillText(r.name,0,y+17);if(!v.length){g.fillStyle=C.ink2;g.font="13px system-ui";g.fillText("No recent data",0,y+H/2+8);return}
+  g.strokeStyle=C["s"+i];g.lineWidth=1.3;const n=r.lo.length,m=Math.max(5,...v),pts=[];r.lo.forEach((a,k)=>{if(a!=null)pts.push([k,a,r.hi[k]])});g.beginPath();pts.forEach(([k,a,b],j)=>{const x=(k+.5)/n*w,z=v=>y+H/2+9-v/m*(H/2-12);j&&k-pts[j-1][0]<n/20?g.lineTo(x,z(b)):g.moveTo(x,z(b));g.lineTo(x,z(a))});g.stroke()})}
+const mk=$("mark"),side=e=>{const r=mk.getBoundingClientRect(),q=geo(r.width,r.height);return q.P.length>1&&(q.tall>1?e.clientY-r.top>q.top(1)-UNDER/2:e.clientX-r.left>q.at(1)-GAP/2)?1:0};
+const when=(e,j)=>{const r=mk.getBoundingClientRect(),{W,rh,at,top}=geo(r.width,r.height),i=Math.max(0,Math.min(NR-1,Math.floor((e.clientY-r.top-top(j))/rh)));return Math.min(now(),sheet()[0]+(i+Math.max(0,Math.min(1,(e.clientX-r.left-at(j))/W)))*LN)};
+let pside=0,tipOff=0;
+let ptap=null;
+mk.onpointerdown=e=>{if(e.pointerType==="touch"){ptap=e;return}press(e)};
+function press(e,moved){mk.setPointerCapture(e.pointerId);const r=mk.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;pside=side(e);
+ const hit=!moved&&marks.find(q=>{const[a,b,rh]=spot(pinOf(q).t,r.width,r.height,pside);return Math.hypot(a-x,b-Math.max(rh*.75,14)-y)<(e.pointerType==="touch"?22:14)});if(hit){if(hit.id===picked)return off();picked=hit.id;opened=null;if(sel===shownSel)sel=null;drum();list();reveal();return}
+ pdrag=when(e,pside);sel=null;drumMarks()}
+mk.onpointermove=e=>{if(ptap){if(Math.abs(e.clientX-ptap.clientX)<10)return;const p=ptap;ptap=null;press(p,true)}const t=when(e,pdrag!=null?pside:side(e)),d=$("dtip"),r=mk.getBoundingClientRect();if(pdrag!=null){sel=[pdrag,t];drumMarks()}
+ d.textContent=day(t)+", "+hmsu(t);d.style.display="block";d.style.left=Math.min(e.clientX-r.left+14,r.width-d.offsetWidth-4)+"px";d.style.top=Math.max(0,e.clientY-r.top-38)+"px"};
+mk.onpointerup=mk.onpointercancel=e=>{if(ptap){const p=ptap;ptap=null;if(e.type==="pointerup"){press(p);pdrag=null;const t=when(p,side(p)),d=$("dtip"),r=mk.getBoundingClientRect();d.textContent=day(t)+", "+hmsu(t);d.style.display="block";d.style.left=Math.max(0,Math.min(p.clientX-r.left-60,r.width-d.offsetWidth-4))+"px";d.style.top=Math.max(0,p.clientY-r.top-54)+"px";clearTimeout(tipOff);tipOff=setTimeout(()=>d.style.display="none",2500)}return}if(e.pointerType==="touch")$("dtip").style.display="none";if(pdrag==null)return;pdrag=null;if(sel&&Math.abs(sel[1]-sel[0])<LN/700)sel=null;drumMarks();$("say").textContent=sel?"Selected "+hms(Math.min(...sel))+" to "+hmsu(Math.max(...sel)):""};
+mk.onpointerleave=()=>$("dtip").style.display="none";
+/* ---- dark or light: until one is chosen, the drum is light and the other screens are dark ---- */
+let theme=null;try{const v=localStorage.getItem("theme");if(v==="dark"||v==="light")theme=v}catch{}
+const light=()=>theme?theme==="light":paper;
+function dress(){document.documentElement.classList.toggle("light",light());RAMP=RAMPS[+light()];colors();$("dark").setAttribute("aria-pressed",!light())}
+$("dark").onclick=()=>{theme=light()?"dark":"light";try{localStorage.setItem("theme",theme)}catch{}dress();draw();drum();over();nowStrip();map();if(atlas){mapBase();mapTop()}};
+dress();
+// Going to another screen and back finds the same view. Only a time chosen in between is carried over.
+let left="traces",arrived,fresher=true,from=null;
+const state=()=>[paper?pend:end,picked,sel].join("|");
+function swap(mode){const to=mode==="paper",was=look();if(mode===was)return;if(was!=="map"){left=was;fresher=state()!==arrived;const v=paper?sheet():end==null?view():vw,q=quakes.find(q=>q.id===picked),m=marked(),t=q&&pinOf(q).t;from=m?[Math.min(...m),Math.max(...m)]:q&&seen(t)?[t,Math.max(t,waves(q).at(-1).t)]:(paper?pend:end)==null?null:[(v[0]+v[1])/2,(v[0]+v[1])/2]}paper=to;atlas=mode==="map";const css=document.documentElement.classList;css.toggle("paper",to);css.toggle("atlas",atlas);dress();hover=null;$("say").textContent="";try{localStorage.setItem("screen",mode)}catch{}
+ if(!st)return buttons();
+ if(atlas){buttons();mapStart();list();return}
+ if(left!==mode&&fresher){if(from)aimAt(...from);else if(to)pend=null;else end=null}arrived=state();
+ buttons();load();map();list();if(to)drum();status()}
+for(const b of $("looks").children)b.onclick=()=>swap(b.dataset.m);
+
+/* ---- map of all USGS earthquakes, with US faults and plate boundaries ---- */
+let geoData=null,quakeMap=[],mspan="week",chosen=null,mv={x:.24,y:.4,s:4000},baseDue=false,moving=0,mhits=[];
+const MX=lon=>(lon+180)/360,MY=lat=>{const p=Math.max(-85,Math.min(85,lat))*Math.PI/180;return.5-Math.log(Math.tan(Math.PI/4+p/2))/2/Math.PI};
+const wsize=()=>[$("world").clientWidth,$("world").clientHeight];
+const VIEWS={us:()=>[12.7,-142,57.4,-48],world:()=>[-58,-179,76,179],home:()=>[st.lat-2.2,st.lon-3.2,st.lat+2.2,st.lon+3.2]};
+function fit(k){const[a,b,c,d]=VIEWS[k](),[w,h]=wsize();mv={x:(MX(b)+MX(d))/2,y:(MY(a)+MY(c))/2,s:Math.min(w/(MX(d)-MX(b)),h/(MY(a)-MY(c)))};moved()}
+function moved(){const[w,h]=wsize();mv.s=Math.max(Math.max(w*.8,h*.5),Math.min(6e5,mv.s));mv.x=((mv.x%1)+1)%1;const e=Math.min(.5,h/2/mv.s);mv.y=Math.max(e,Math.min(1-e,mv.y));if(!baseDue){baseDue=true;requestAnimationFrame(()=>{baseDue=false;if(atlas){mapBase();mapTop()}})}clearTimeout(moving);moving=setTimeout(()=>{if(atlas){list();if(geoData?.land)keep({mv})}},200)}
+// Points arrive as whole-number steps from the point before. Each line keeps its outer box, to skip lines out of view.
+function unpack(a,scale,at=[0,0]){const p=new Float64Array(a.length),box=[9,9,-9,-9];for(let i=0;i<a.length;i+=2){at[0]+=a[i];at[1]+=a[i+1];const x=p[i]=MX(at[0]/scale),y=p[i+1]=MY(at[1]/scale);box[0]=Math.min(box[0],x);box[1]=Math.min(box[1],y);box[2]=Math.max(box[2],x);box[3]=Math.max(box[3],y)}return{p,box}}
+async function mapStart(){const first=!geoData;moved();
+ if(first){geoData={};try{const[m,f]=await Promise.all([get("/map.json"),get("/faults.json")]),k=n=>m[n].map(a=>unpack(a,100));
+   geoData={land:k("land"),lakes:k("lakes"),borders:k("borders"),states:k("states"),plates:k("plates"),places:m.places,names:f.names,faults:[[],[]]};
+   for(const[n,recent,...ls]of f.lines){const at=[0,0];for(const l of ls){const q=unpack(l,500,at);q.name=n;geoData.faults[recent].push(q)}}if(choices.mv?.s>0){mv={...choices.mv};moved()}else fit("us")}catch(e){geoData=null;$("say").textContent="The map could not be loaded."}}
+ await mapQuakes()}
+async function mapQuakes(){if(!atlas)return;try{quakeMap=await get("/api/map");mapTop();if(tab==="w")list()}catch(e){}}
+function mapBase(){const[g,w,h]=size($("wbase"));if(!geoData?.land)return;const s=mv.s,x0=mv.x-w/2/s,y0=mv.y-h/2/s,x1=x0+w/s,y1=y0+h/s;
+ const trace=(ls,shut,tiny=1.2/s)=>{g.beginPath();for(let k=-1;k<=1;k++)for(const{p,box:b}of ls){if(b[2]+k<x0||b[0]+k>x1||b[3]<y0||b[1]>y1||b[2]-b[0]+b[3]-b[1]<tiny)continue;let px=1e9,py=1e9;const n=p.length;
+   for(let i=0;i<n;i+=2){const x=(p[i]+k-x0)*s,y=(p[i+1]-y0)*s;if(i&&i<n-2&&Math.abs(x-px)+Math.abs(y-py)<1)continue;i?g.lineTo(x,y):g.moveTo(x,y);px=x;py=y}if(shut)g.closePath()}};
+ g.lineJoin="round";g.fillStyle=C.land;trace(geoData.land,true);g.fill("evenodd");g.fillStyle=C.sea;trace(geoData.lakes,true);g.fill();
+ g.lineWidth=1;g.strokeStyle=C.state;trace(geoData.states);g.stroke();g.strokeStyle=C.border;trace(geoData.borders);g.stroke();
+ const z=Math.log2(s/256);if($("mf").checked)for(const[i,c,l]of[[0,C.fault2,.8],[1,C.fault,1.1]]){g.strokeStyle=c;g.lineWidth=z>6?l*1.5:l;trace(geoData.faults[i],false,.4/s);g.stroke()}
+ if($("mp").checked){g.strokeStyle=C.plate;g.lineWidth=1.8;trace(geoData.plates);g.stroke()}
+ g.font="12px system-ui";g.textAlign="left";g.lineWidth=3;g.strokeStyle=C.sea+"cc";const taken=[];if(st&&!pub()){const X=(MX(st.lon)-x0)*s,Y=(MY(st.lat)-y0)*s;taken.push([X-10,Y-10,X+40,Y+18])}
+ for(const[n,lon,lat,rank]of geoData.places){if(rank>(z-2.4)*1.25)break;for(const k of[-1,0,1]){const x=(MX(lon)+k-x0)*s,y=(MY(lat)-y0)*s;if(x<0||x>w||y<0||y>h)continue;const W=g.measureText(n).width,q=[x-3,y-9,x+W+10,y+8];if(taken.some(t=>q[0]<t[2]&&q[2]>t[0]&&q[1]<t[3]&&q[3]>t[1]))continue;taken.push(q);
+   g.fillStyle=C.town;g.beginPath();g.arc(x,y,1.7,0,7);g.fill();g.strokeText(n,x+6,y+4);g.fillText(n,x+6,y+4)}}}
+const shownQuakes=()=>{const t=now();return quakeMap.filter(q=>mspan==="hit"?q.result?.seen:t-q.time<(mspan==="day"?86400:7*86400))};
+const ago=q=>now()-q.time,hue=q=>ago(q)<3600?"#ff5a36":ago(q)<86400?"#f5a524":C.older,rad=q=>Math.max(3.5,((q.mag??3)-1.4)*2.3);
+// The mark for "our sensors moved at the expected time": a white badge with a small wave in it.
+function badge(g,x,y,r=8){g.beginPath();g.arc(x,y,r,0,7);g.fillStyle="#fff";g.fill();g.strokeStyle="#0b6b3a";g.lineWidth=1.8;g.lineJoin="round";g.stroke();g.beginPath();[[-.65,0],[-.35,0],[-.15,-.55],[.15,.55],[.35,0],[.65,0]].forEach(([a,b],i)=>i?g.lineTo(x+a*r,y+b*r):g.moveTo(x+a*r,y+b*r));g.stroke()}
+function mapTop(){const[g,w,h]=size($("wtop"));if(!st)return;const s=mv.s,x0=mv.x-w/2/s,y0=mv.y-h/2/s;mhits=[];
+ const spots=(lon,lat)=>[-1,0,1].map(k=>[(MX(lon)+k-x0)*s,(MY(lat)-y0)*s]).filter(([x,y])=>x>-20&&x<w+20&&y>-20&&y<h+20);
+ const qs=shownQuakes().sort((a,b)=>!!a.result?.seen-!!b.result?.seen||(b.mag??0)-(a.mag??0));
+ for(const q of qs)for(const[x,y]of spots(q.lon,q.lat)){const r=rad(q);mhits.push([x,y,Math.max(r,9),q]);g.beginPath();if(q.nuclear){g.moveTo(x,y-r);g.lineTo(x+r,y+r*.8);g.lineTo(x-r,y+r*.8);g.closePath()}else g.arc(x,y,r,0,7);
+  g.fillStyle=hue(q)+(q.id===chosen?"":"c0");g.fill();g.strokeStyle=q.id===chosen?C.picked:"#10151a";g.lineWidth=q.id===chosen?3:1.2;g.stroke();if(q.result?.seen)badge(g,x+r*.75,y-r*.75)}
+ if(!pub())for(const[x,y]of spots(st.lon,st.lat)){g.beginPath();g.moveTo(x,y-8);g.lineTo(x+8,y);g.lineTo(x,y+8);g.lineTo(x-8,y);g.closePath();g.fillStyle="#fff";g.fill();g.strokeStyle="#10151a";g.lineWidth=2;g.stroke();g.font="600 12px system-ui";g.lineWidth=3;g.strokeText("You",x+11,y+4);g.fillText("You",x+11,y+4)}}
+const kind=q=>q.nuclear?"Nuclear test":q.type==="earthquake"?"Earthquake":q.type[0].toUpperCase()+q.type.slice(1);
+const verdict=q=>!q.checked?pub()?"Too small to check":"Too small and too far away to check":!q.done?pub()?"Check pending":"Waves still arriving, check pending":said(q);
+function mapList(){const L=$("list"),top=L.scrollTop,[w,h]=wsize(),s=mv.s,inside=q=>[-1,0,1].some(k=>Math.abs(MX(q.lon)+k-mv.x)*s<w/2)&&Math.abs(MY(q.lat)-mv.y)*s<h/2,qs=shownQuakes().filter(inside);L.textContent="";
+ L.append(el("div","empty",qs.length?qs.length+(qs.length===1?" event":" events")+" on this part of the map":mspan==="hit"?"None yet on this part of the map. An event appears here when these sensors detected it.":!quakeMap.length&&st?.world.error?"The USGS list could not be updated. Check the internet connection.":"No events on this part of the map."));L.firstChild.style.padding="10px 12px";
+ for(const q of qs.slice(0,200)){const r=el("button","row"+(q.id===chosen?" on":"")),t=el("span");if(q.result?.seen)t.append(badgeEl());t.append((q.nuclear?"Nuclear test: ":"")+q.place);r.append(el("span","mag num",q.nuclear?"▲":q.mag?.toFixed(1)??"–"),t,el("small","",`${day(q.time)}, ${hmu(q.time)}${away(q)} · ${verdict(q)}`));r.lastChild.prepend(lvl(q)??"");r.onclick=()=>choose(q,true);L.append(r)}L.scrollTop=top}
+function badgeEl(){const c=el("canvas"),d=dp();c.width=c.height=20*d;c.style.cssText="width:20px;height:20px;vertical-align:-5px;margin-right:6px;display:inline-block";const g=c.getContext("2d");g.scale(d,d);badge(g,10,10);return c}
+$("khit").append(badgeEl(),"Detected here");
+// The same event again takes it off, and the map goes back to where it was unless it was moved since.
+let mapWas=null;const place=()=>[mv.x,mv.y,mv.s].join();
+function choose(q,centre){if(q&&q.id===chosen)q=null;if(q&&chosen==null)mapWas=null;chosen=q?.id??null;const P=$("pop");P.hidden=!q;if(!q){if(mapWas?.then===place()){mv=mapWas.mv;moved()}mapWas=null;mapTop();list();return}
+ P.replaceChildren(el("b","",(q.nuclear||q.mag==null?"":"M"+q.mag.toFixed(1)+" ")+q.place),el("p","muted",`${kind(q)} · ${day(q.time)}, ${hmsu(q.time)}\n${[q.depth==null?"":Math.round(q.depth)+" km deep",pub()?"":q.km.toLocaleString()+" km from you"].filter(Boolean).join(" · ")}`),el("p","",verdict(q)+"."));P.children[1].style.whiteSpace="pre-line";const lv=lvl(q),wy=whyEl(q);if(lv)P.children[2].prepend(lv);if(wy)P.append(wy);
+ if(quakes.some(k=>k.id===q.id)){const b=el("button","","See it on Traces");b.onclick=()=>{swap("traces");showQuake(quakes.find(k=>k.id===q.id))};P.append(b)}
+ if(q.url){const a=el("a","","USGS page");a.href=q.url;a.target="_blank";a.rel="noopener noreferrer";P.append(a)}
+ const x=el("button","","Close");x.onclick=()=>choose(null);P.append(x);if(x.previousSibling?.tagName==="A")x.style.marginLeft="12px";
+ if(centre){const old=mapWas?.then===place()?mapWas.mv:{...mv};mv.x=MX(q.lon);mv.y=MY(q.lat);moved();mapWas={mv:old,then:place()}}
+ // The box goes to the side where it does not cover the event.
+ const w=wsize()[0],R=w>760&&w/2+((MX(q.lon)-mv.x+1.5)%1-.5)*mv.s<360;P.style.left=R?"auto":"";P.style.right=R?"64px":"";
+ if(!centre)mapTop();list()}
+function faultAt(x,y){if(!geoData?.faults||!$("mf").checked)return null;const[w,h]=wsize(),s=mv.s,X=mv.x+(x-w/2)/s,Y=mv.y+(y-h/2)/s;let best=6/s,out=null;
+ for(const i of[1,0])for(const f of geoData.faults[i]){const b=f.box,p=f.p;if(X<b[0]-best||X>b[2]+best||Y<b[1]-best||Y>b[3]+best)continue;for(let k=2;k<p.length;k+=2){const ax=p[k-2],ay=p[k-1],dx=p[k]-ax,dy=p[k+1]-ay,u=Math.max(0,Math.min(1,((X-ax)*dx+(Y-ay)*dy)/(dx*dx+dy*dy||1))),d=Math.hypot(X-ax-u*dx,Y-ay-u*dy);if(d<best){best=d;out=[f.name,i]}}}return out}
+const wt=$("wtop"),fingers=new Map();let wmoved=0;
+const wpos=e=>{const r=wt.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+function zoomAt(k,x,y){const[w,h]=wsize(),X=mv.x+(x-w/2)/mv.s,Y=mv.y+(y-h/2)/mv.s;mv.s=Math.max(Math.max(w*.8,h*.5),Math.min(6e5,mv.s*k));mv.x=X-(x-w/2)/mv.s;mv.y=Y-(y-h/2)/mv.s;moved()}
+wt.addEventListener("wheel",e=>{e.preventDefault();zoomAt(Math.exp(-Math.max(-60,Math.min(60,e.deltaY*(e.deltaMode?20:1)))*(e.ctrlKey?.01:.003)),...wpos(e))},{passive:false});
+wt.onpointerdown=e=>{wt.setPointerCapture(e.pointerId);fingers.set(e.pointerId,wpos(e));if(fingers.size===1)wmoved=0;$("wtip").style.display="none"};
+wt.onpointermove=e=>{const p=wpos(e),old=fingers.get(e.pointerId);
+ if(old){const other=[...fingers].find(([k])=>k!==e.pointerId)?.[1];wmoved+=Math.abs(p[0]-old[0])+Math.abs(p[1]-old[1]);if(other){const d=q=>Math.hypot(q[0]-other[0],q[1]-other[1]);zoomAt(d(p)/Math.max(1,d(old)),(p[0]+other[0])/2,(p[1]+other[1])/2)}else if(wmoved>4){mv.x-=(p[0]-old[0])/mv.s;mv.y-=(p[1]-old[1])/mv.s;moved()}fingers.set(e.pointerId,p);return}
+ const q=quakeUnder(p),f=q?null:faultAt(...p),t=$("wtip");wt.style.cursor=q?"pointer":"";if(!q&&!f){t.style.display="none";return}
+ t.textContent=q?`${q.nuclear||q.mag==null?"":"M"+q.mag.toFixed(1)+" "}${q.place}\n${day(q.time)}, ${hmu(q.time)}\n${verdict(q)}`:`${geoData.names[f[0]]||"Unnamed fault"}\n${f[1]?"Moved in the past 15,000 years":"Older or undated movement"}`;t.style.display="block";const[w,h]=wsize();t.style.left=Math.max(0,Math.min(p[0]+14,w-t.offsetWidth-4))+"px";t.style.top=Math.max(0,Math.min(p[1]+14,h-t.offsetHeight-4))+"px"};
+const quakeUnder=p=>mhits.filter(m=>Math.hypot(m[0]-p[0],m[1]-p[1])<=m[2]).sort((a,b)=>Math.hypot(a[0]-p[0],a[1]-p[1])-Math.hypot(b[0]-p[0],b[1]-p[1]))[0]?.[3];
+wt.onpointerup=wt.onpointercancel=e=>{const one=fingers.size===1;fingers.delete(e.pointerId);if(one&&wmoved<=4&&e.type==="pointerup")choose(quakeUnder(wpos(e))??null)};
+wt.onpointerleave=()=>$("wtip").style.display="none";
+for(const b of $("zoom").children)b.onclick=()=>{const[w,h]=wsize();zoomAt(+b.dataset.z,w/2,h/2)};
+for(const b of $("mgo").children)b.onclick=()=>fit(b.dataset.g);
+for(const b of $("mspan").children)b.onclick=()=>{mspan=b.dataset.s;keep({mspan});buttons();mapTop();list()};
+$("mf").onchange=$("mp").onchange=()=>{keep({mf:$("mf").checked,mp:$("mp").checked});moved()};
+// The choices from last time.
+if(SPANS.some(s=>s[1]===choices.span))span=choices.span;if([-3,-2,-1,0,1].includes(choices.sensor))sensor=choices.sensor;if(["day","week","hit"].includes(choices.mspan))mspan=choices.mspan;
+$("filter").value=["none","calm","near","far"].includes(choices.filter)?choices.filter:"none";for(const k of["mf","mp"])$(k).checked=choices[k]!==false;
+
+abq=choices.abq===true;dim=choices.dim===true;$("dim").setAttribute("aria-pressed",dim);if(["all","here","sure"].includes(choices.pins))pins=$("pins").value=choices.pins==="sure"?"here":choices.pins;
+for(const[l]of LEVELS)$("plevel").append(el("option","",l));
+try{setLevel(+localStorage.getItem("paperzoom")||0)}catch{}
+$("plevel").onchange=()=>zoomPaper($("plevel").selectedIndex);$("pin").onclick=()=>zoomPaper(level+1);$("pout").onclick=()=>zoomPaper(level-1);$("ptosel").onclick=zoomToSel;
+// Zooming again without moving the mouse keeps aiming at the same time, which is shown for a moment.
+let aim=null;
+function zoomHere(n,e){if(!aim||Math.hypot(aim.x-e.clientX,aim.y-e.clientY)>6)aim={x:e.clientX,y:e.clientY,t:when(e,side(e))};$("dtip").style.display="none";aim.until=Date.now()+2000;zoomPaper(n,aim.t);drumMarks();setTimeout(drumMarks,2100)}
+mk.addEventListener("pointermove",e=>{if(aim&&Math.hypot(aim.x-e.clientX,aim.y-e.clientY)>6)aim=null});
+mk.ondblclick=e=>zoomHere(level+1,e);
+// One turn of a wheel zooms one step. A long swipe needs more travel for each further step, so it does not run away.
+let rolled=0,rolledAt=0,need=30;
+mk.addEventListener("wheel",e=>{if(Math.abs(e.deltaY)<=Math.abs(e.deltaX))return;e.preventDefault();const t=Date.now();if(t-rolledAt>300||e.deltaY*rolled<0){rolled=0;need=30}rolledAt=t;rolled+=e.deltaY*(e.deltaMode?30:1)*(e.ctrlKey?6:1);
+ if(Math.abs(rolled)>=need){const n=level+(rolled<0?1:-1);rolled=0;need=400;zoomHere(n,e)}},{passive:false});
+for(const k of["stack","both","beside"])$(k).onclick=()=>{sensor=+$(k).dataset.i;keep({sensor});buttons();drum();load()};
+function sensors(){gains();if($("psensor").children.length>3)return;st.sensors.forEach((s,i)=>{const b=el("button","",s.name);b.dataset.i=i;b.onclick=()=>{sensor=i;keep({sensor});buttons();drum();load()};$("psensor").append(b)});if(sensor>=st.sensors.length)sensor=-3;buttons()}
+
+/* ---- controls ---- */
+for(const[l,s]of SPANS){const b=el("button","",l);b.onclick=()=>{if(end!=null)end=Math.min(now(),end-span/2+s/2);span=s;keep({span});buttons();load()};b.dataset.s=s;$("spans").append(b);$("spick").append(new Option(l,s))}
+$("spick").onchange=()=>[...$("spans").children].find(b=>b.dataset.s===$("spick").value).onclick();
+for(const b of $("mspan").children)$("mpick").append(new Option({day:"1 day",week:"7 days"}[b.dataset.s]??b.textContent,b.dataset.s));$("mpick").onchange=()=>[...$("mspan").children].find(b=>b.dataset.s===$("mpick").value).onclick();
+// On a phone the steps through time and "Save this" sit at the bottom edge, and the status and Dark mode go behind "More".
+const small=matchMedia("(max-width:700px),(max-height:500px)"),homes=[["dark","bar"],["pills","bar"],["say","foot"],["suit","foot"],["ptosel","foot"],["wipe","foot"],["step","foot"],["live","foot"],["save","foot"]].map(([id,to])=>{const e=$(id),mark=document.createComment("");e.before(mark);return[e,mark,to]});
+const settle=()=>{for(const[e,mark,to]of homes){if(!small.matches)mark.after(e);else(to==="foot"?$("foot"):document.querySelector(".bar")).append(e)}$("dark").classList.toggle("extra",small.matches)};small.addEventListener("change",settle);settle();
+function buttons(){for(const b of $("looks").children)b.setAttribute("aria-pressed",b.dataset.m===look());$("spick").value=span;$("mpick").value=mspan;if(atlas){for(const b of $("mspan").children)b.setAttribute("aria-pressed",b.dataset.s===mspan);return}
+ $("plevel").selectedIndex=level;$("pin").disabled=level===LEVELS.length-1;$("pout").disabled=!level;
+ const wide=$("sheet").clientWidth,P=panels(wide);if(paper&&wide)$("beside").hidden=wide<700;for(const b of $("psensor").children)b.setAttribute("aria-pressed",+b.dataset.i===(sensor>=0||sensor===-3?sensor:P.length>1?-2:-1));
+ [...$("gains").children].forEach((G,i)=>{const v=gain[look()]?.[i]??null;G.hidden=paper&&sensor>=0&&sensor!==i;for(const b of G.children)if(b.dataset.k==="auto"||b.dataset.k==="fit")b.setAttribute("aria-pressed",b.dataset.k==="auto"?v==null:v==="fit")});
+ if(paper){$("live").setAttribute("aria-pressed",pend==null);$("fwd").disabled=pend==null;$("back").disabled=pub()&&sheet()[0]<=oldest();return}
+ $("abq").setAttribute("aria-pressed",abq);$("back").disabled=false;for(const b of $("spans").children)b.setAttribute("aria-pressed",+b.dataset.s===span);$("live").setAttribute("aria-pressed",end==null);$("fwd").disabled=end==null}
+$("back").onclick=()=>{before=null;if(paper){pend=sheet()[1]-Math.floor(NR/2)*LN;$("say").textContent="";buttons();return load()}end=view()[1]-span*.8;buttons();load()};
+$("fwd").onclick=()=>{before=null;if(paper){pend+=Math.floor(NR/2)*LN;if(pend>=now())pend=null;$("say").textContent="";buttons();return load()}end+=span*.8;if(end>=now())end=null;buttons();load()};
+$("live").onclick=()=>{end=pend=before=null;arrived=state();$("say").textContent="";buttons();load();map();list()};
+$("filter").onchange=()=>{keep({filter:$("filter").value});suit();load()};
+$("more").onclick=()=>{const on=document.body.classList.toggle("more");$("more").textContent=on?"Less":"More";$("more").setAttribute("aria-expanded",on)};
+$("dim").onclick=()=>{dim=!dim;keep({dim});$("dim").setAttribute("aria-pressed",dim);over()};
+$("abq").onclick=()=>{abq=!abq;keep({abq});buttons();load()};
+$("pins").onchange=()=>{pins=$("pins").value;keep({pins});drum()};
+$("suit").onclick=()=>{$("filter").value=suited(quakes.find(q=>q.id===picked));$("filter").onchange()};
+const TABS={tw:"w",ts:"s",te:"e"};
+for(const i in TABS)$(i).onclick=()=>{tab=TABS[i];for(const j in TABS)$(j).setAttribute("aria-selected",i===j);$("list").textContent="";tab==="e"?siteForm():list()};
+const post=async(u,d)=>{const r=await fetch(u,{method:"POST",body:JSON.stringify(d)}),j=await r.json();if(!r.ok)throw Error(j.error);return j};
+let editing=null;
+function writeup(s){editing=s;$("wwhen").textContent=`${day(s.start)}, ${hmu(s.start)}`+(s.quake?` · ${s.quake.place}`:"");$("wname").value=s.title;$("wnotes").value=s.notes||"";$("wpub").checked=!!s.public;$("wdlg").returnValue="";$("wdlg").showModal()}
+$("wname").onkeydown=e=>{if(e.key==="Enter")e.preventDefault()};
+$("wdlg").onclose=async()=>{if($("wdlg").returnValue!=="yes")return;
+ try{const j=await post("/api/describe",{id:editing.id,title:$("wname").value,notes:$("wnotes").value,public:$("wpub").checked});$("say").textContent="Saved: "+j.title+(j.public?" (on the website)":" (private)");saved=await get("/api/saved");list()}catch(e){$("say").textContent="Not saved. "+e.message}};
+async function siteForm(){const v=await get("/api/site");if(tab!=="e")return;const f=el("form");f.id="site";f.append(el("p","muted","These words appear on your public website. The live page and any events you mark also appear there."));
+ const add=(k,l,rows)=>{const a=el("label","",l),i=el(rows?"textarea":"input");if(rows)i.rows=rows;else{i.style.cssText="width:100%;margin:6px 0 14px"}i.name=k;i.value=v[k];i.maxLength=rows?8000:80;a.append(i);f.append(a)};
+ add("title","Site name");add("welcome","Welcome text (Home)",4);add("about","About your seismograph",7);const b=el("button","main","Save website text");f.append(b);
+ f.onsubmit=async e=>{e.preventDefault();try{await post("/api/site",Object.fromEntries(new FormData(f)));$("say").textContent="Website text saved"}catch(e){$("say").textContent="Not saved. "+e.message}};
+ $("list").replaceChildren(f,phoneCard())}
+function phoneCard(note){const p=el("div"),s=st?.alert||{},say=t=>{$("say").textContent=t},redo=async n=>{st=await get("/api/status");p.replaceWith(phoneCard(n))};
+ p.style.cssText="padding:14px;border-top:1px solid var(--line)";p.append(el("b","","Phone alerts"),el("p","muted",(s.via==="phone"?`On, to the phone connected ${day(s.since)}. One alert comes for each newly detected quake.`:s.via==="ntfy"?"On, through the ntfy app. Connecting a phone here replaces that.":"Off. Connect a phone to get one alert for each newly detected quake.")+(s.last?` The last one was sent ${day(s.last)}, ${hmsu(s.last)}.`:"")));
+ if(s.lost)p.append(el("p","",`Problem: since ${day(s.lost)} the phone doesn't accept alerts any more. Connect it again.`));else if(s.error)p.append(el("p","","Problem: "+s.error+"."));
+ if(note)p.append(note);
+ const add=(label,todo)=>{const b=el("button","",label);b.type="button";b.style.margin="0 8px 8px 0";b.onclick=async()=>{b.disabled=true;try{await todo()}catch(e){say("That did not work. "+e.message)}b.disabled=false};p.append(b)};
+ if(s.on)add("Send a test alert",async()=>{try{await post("/api/alert",{do:"test"});say("Test alert sent")}finally{redo()}});
+ add(s.via==="phone"?"Connect another phone instead":"Connect a phone",async()=>{const c=await post("/api/alert",{do:"code"}),n=el("div");n.append(el("p","","On the phone, open the Seismograph icon on the Home Screen, tap Alerts and type this code:"));const k=el("p","",c.code);k.style.cssText="font:600 28px/1.2 ui-monospace,monospace;letter-spacing:.08em;user-select:all";n.append(k,el("p","muted",`It works once, for ${c.minutes} minutes. Send it only to the person who should get the alerts.`));redo(n)});
+ if(s.via==="phone")add("Disconnect the phone",async()=>{await post("/api/alert",{do:"remove"});say("The phone is disconnected");redo()});
+ return p}
+if(navigator.standalone||matchMedia("(display-mode: standalone)").matches)$("na").hidden=false;
+/* ---- deleting: always asks first ---- */
+let doomed=null;
+function sure(head,what,keep,act){doomed=act;$("xhead").textContent=head;$("xwhat").textContent=what;$("xkeep").textContent=keep;$("xdlg").returnValue="";$("xdlg").showModal()}
+$("xdlg").onclose=async()=>{const act=doomed;doomed=null;if($("xdlg").returnValue!=="yes"||!act)return;try{await act()}catch(e){$("say").textContent="Not deleted. "+e.message}};
+const lasting=x=>{const s=Math.max(1,Math.round(x));return s<60?s+" s":s<3600?Math.floor(s/60)+" min "+s%60+" s":Math.floor(s/3600)+" h "+Math.floor(s%3600/60)+" min"};
+function dropEvent(s){sure("Delete this saved event?",`“${s.title}”, ${day(s.start)}, ${hmu(s.start)}. Its saved files and write-up will be deleted${s.public?", and it will disappear from the website":""}.`,"The continuous recording of that time stays.",
+ async()=>{await post("/api/delete",{id:s.id});if(opened===s.id)off();$("say").textContent="Deleted: "+s.title;saved=await get("/api/saved");list()})}
+$("wipe").onclick=()=>{if(!marked())return;const a=Math.min(...sel),b=Math.min(now(),Math.max(...sel));if(b-a>86400){$("say").textContent="Choose up to 24 hours to delete.";return}
+ sure("Delete this part of the recording?",`Both sensors, ${day(a)}, ${hms(a)} to ${day(a)===day(b)?"":day(b)+", "}${hmsu(b)} (${lasting(b-a)}).`,"Saved events stay.",
+ async()=>{await post("/api/erase",{start:a,end:b});sel=null;rows.clear();fresh=fresh.map(p=>p.filter(q=>q[0]<a||q[0]>b));buttons();over();await load();$("say").textContent="Deleted "+hms(a)+" to "+hmsu(b)})};
+let want=null;
+$("save").onclick=()=>{const v=paper?[now()-600,now()]:view(),sel=marked();if(paper&&!sel&&pend!=null){$("say").textContent="Drag along a line of the paper to choose a time, then press Save this.";return}want=sel?[Math.min(...sel),Math.max(...sel)]:!paper&&end==null?[now()-Math.min(600,span),now()]:v;
+ const q=quakes.find(q=>q.id===picked);$("dwhen").textContent=`${day(want[0])}, ${hms(want[0])} to ${hmsu(want[1])}`+(sel?"":" (drag across the recording to choose a different time)");
+ $("dname").value=q?(q.nuclear?"Nuclear test, ":"M"+q.mag+" ")+q.place:"";$("dlg").returnValue="";$("dlg").showModal()};
+$("dlg").onclose=async()=>{if($("dlg").returnValue!=="yes")return;
+ try{const r=await fetch("/api/save",{method:"POST",body:JSON.stringify({start:want[0],end:want[1],title:$("dname").value,quake:picked})});const j=await r.json();if(!r.ok)throw Error(j.error);
+  $("say").textContent="Saved: "+j.title;sel=null;over();saved=await get("/api/saved");$("ts").click()}catch(e){$("say").textContent="Not saved. "+e.message}};
+$("dname").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();$("dlg").close("yes")}};
+function pill(ok,name,text){const p=el("span",ok?"pill fine":"pill"),i=el("span","",ok?"✓":"⚠");i.style.color=css(ok?"--good":"--warn");p.append(i,el("b","",name),el("span","muted",text));return p}
+async function status(){try{st=await get("/api/status");const off=st.now-Date.now()/1000;if(!pub()&&Math.abs(off-skew)>.15)skew=off;if(pub()){$("me").hidden=$("mgo").lastChild.hidden=true;$("small").textContent="• Too small to check"}$("save").hidden=$("ts").hidden=$("abq").hidden=$("dim").hidden=$("pinl").hidden=pub();document.querySelector(".tabs").hidden=pub();$("demo").hidden=!st.demo;$("nav").hidden=!pub();$("place").textContent=st.place;$("ver").textContent=st.version?"v"+st.version:"";
+  sensors();alarm();$("spans").firstChild.hidden=pub();if(pub()&&$("spick").options.length===SPANS.length)$("spick").remove(0),$("spick").value=span;$("pills").replaceChildren(...st.sensors.map(s=>pill(s.state==="Recording"&&!s.error,s.name,s.error&&s.state==="Recording"?"Cannot write":s.state)),
+   ...pub()?[]:[pill(st.clock,"Clock",st.clock?"Synchronized":"Not synchronized"),pill((st.drive||!st.drive_expected)&&st.free>2e9,st.drive||st.drive_expected?"Drive":"SD card",st.drive||!st.drive_expected?Math.round(st.free/1e9).toLocaleString()+" GB free":"Not connected, using SD card")])}catch(e){$("pills").replaceChildren(pill(false,"Recorder","Not answering"))}$("pills").classList.toggle("fine",!$("pills").querySelector(".pill:not(.fine)"))}
+async function world(){try{quakes=await get("/api/quakes");if(pub())for(const q of quakes)q.arrive={P:null,S:null,surface:q.time};if(!pub())saved=await get("/api/saved");if(atlas)await mapQuakes();map();list();if(paper)drum()}catch(e){}}
+// A sensor that has sent nothing for a while: say so where it cannot be missed, and what to do.
+function alarm(){const L=pub()?[]:st.sensors.filter(s=>s.silent!=null),text=L.map(s=>{const long=st.now-s.silent>60;return`${s.name} (${s.station}) has sent nothing ${s.last?"since "+(day(s.silent)===day(st.now)?"":day(s.silent)+", ")+hmsu(s.silent):"since the program started at "+hmu(s.silent)}, so it is not being recorded. `+(s.state==="Not connected"?"Its USB cable looks unplugged.":long?"Unplug its USB cable, wait a few seconds and plug it into the same socket.":"The program is trying to reconnect.")}).join(" ");
+ if($("alarm").textContent!==text)$("alarm").textContent=text;$("alarm").hidden=!text}
+const tick=()=>{const d=new Date(now()*1000);$("utc").textContent=hmsu(d/1000);$("local").textContent="("+d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})+" your time)"};
+let rz;new ResizeObserver(()=>{if(st&&!pub()){clearTimeout(rz);rz=setTimeout(()=>{buttons();load()},300)}draw();map();drum();nowStrip();if(atlas)moved()}).observe($("left"));
+(async()=>{try{const k=localStorage.getItem("screen");if(k==="paper"||k==="map")swap(k)}catch{}buttons();land=await get("/land.json");await status();if(atlas)mapStart();if(pub())get("/api/site").then(s=>{$("name").textContent=s.title;document.title="Live · "+s.title});await load();await world();tick();follow();requestAnimationFrame(paint);document.addEventListener("visibilitychange",()=>{if(!document.hidden&&(paper?pend:end)==null)load()});
+ setInterval(tick,1000);setInterval(status,pub()?30000:5000);setInterval(world,30000);
+ (function loop(){setTimeout(async()=>{if((paper?pend:end)==null&&!document.hidden)await load();loop()},paper?(pub()?10000:5000):pub()?(span<=3600?10000:60000):smooth()?(span<=600?5000:span<=3600?15000:30000):span<=120?1000:span<=600?2000:span<=3600?10000:30000)})()})();
+</script>
+</body>
+</html>

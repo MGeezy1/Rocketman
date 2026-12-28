@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="/icon.png">
+<link rel="apple-touch-icon" href="/icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Seismograph">
+<title>Seismograph</title>
+<style>
+:root{color-scheme:dark;--bg:#111;--card:#191919;--line:#333;--grid:#2a2a2a;--ink:#efefef;--ink2:#a6a6a6;--blue:#338ced;--orange:#e76624;--aqua:#00a888;--warn:#fbb315}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);background:var(--bg);color:var(--ink);font:17px/1.6 system-ui,Ubuntu,sans-serif}
+#demo{background:var(--warn);color:#111;font-weight:600;text-align:center;padding:3px;font-size:15px}
+nav{display:flex;gap:4px;padding:0 12px;border-bottom:1px solid var(--line);overflow-x:auto;font-size:15px}
+nav a{color:var(--ink2);text-decoration:none;padding:11px 14px;border-bottom:2px solid transparent}nav a:hover{color:var(--ink)}nav a[aria-current]{color:var(--ink);border-color:var(--blue)}
+main{max-width:1000px;margin:0 auto;padding:32px 20px 64px}
+h1{font-size:34px;line-height:1.2;margin:0 0 4px;text-wrap:balance}h2{font-size:21px;line-height:1.3;margin:40px 0 12px}
+p{max-width:68ch;margin:0 0 1em}.muted{color:var(--ink2)}a{color:#6aabf1}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.btn{display:inline-block;background:#1b64be;color:#fff;text-decoration:none;font-weight:600;border-radius:6px;padding:9px 16px}.btn:hover{background:#2370cd}
+.plot{display:block;width:100%;background:var(--card);border:1px solid var(--line);border-radius:8px;margin:14px 0}
+.items{border-top:1px solid var(--line)}
+.item{display:block;padding:14px 4px;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}.item:hover b{text-decoration:underline}.item span{display:block;color:var(--ink2);font-size:15px}
+form label{display:block;margin:0 0 14px}form input{display:block;width:100%;max-width:320px;margin-top:6px;padding:12px;font:600 20px/1.3 ui-monospace,monospace;letter-spacing:.08em;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px}button.btn{border:0;font:inherit;font-weight:600;cursor:pointer}button.btn:disabled{opacity:.6}
+dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 24px;margin:0 0 1em}dt{color:var(--ink2)}dd{margin:0}
+@media(max-width:700px){main{padding:24px 16px 48px}h1{font-size:29px}h2{margin-top:32px}nav a{padding:13px min(14px,calc((100vw - 262px)/10))}.btn{display:block;text-align:center;padding:12px 16px}}
+</style>
+</head>
+<body>
+<div id="demo" hidden>DEMO: simulated data, not real recordings</div>
+<nav><a href="/">Home</a><a href="/live">Live</a><a href="/captures">Captures</a><a href="/about">About</a><a href="/alerts" id="na" hidden>Alerts</a></nav>
+<main id="main"></main>
+<script>
+"use strict";
+const M=document.getElementById("main"),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const get=async u=>{const r=await fetch(u);if(!r.ok)throw Error(r.status);return r.json()};
+const fmt=(t,o)=>new Date(t*1000).toLocaleString([],o),hm=t=>new Date(t*1000).toISOString().slice(11,16),when=t=>fmt(t,{dateStyle:"long",timeZone:"UTC"})+" at "+hm(t)+" UTC";
+const text=(s,box)=>{for(const p of s.split(/\n\s*\n/))if(p.trim())box.append(el("p","",p.trim()))};
+const link=(h,x,c)=>{const a=el("a",c,x);a.href=h;return a};
+const RAMP=["#191919","#0e3d7e","#0f4a96","#1757ac","#2370cd","#338ced","#6aabf1","#9dc8f7","#cce3fd"].map(h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)));
+const shade=z=>{const p=z/255*(RAMP.length-1),i=Math.min(RAMP.length-2,p|0);return RAMP[i].map((a,k)=>a+(RAMP[i+1][k]-a)*(p-i))};
+function plot(c,d,arrive,spec){const w=c.clientWidth,each=spec?210:110,h=d.traces.length*each+30,q=devicePixelRatio||1;c.width=w*q;c.height=h*q;c.style.height=h+"px";
+ const g=c.getContext("2d");g.scale(q,q);const L=12,W=w-24,X=t=>L+(t-d.start)/(d.end-d.start)*W,H=h-26;
+ const s=[60,120,300,600,900,1800,3600].find(s=>(d.end-d.start)/s<=w/110)||7200;g.font="13px system-ui";g.textAlign="center";
+ for(let t=Math.ceil(d.start/s)*s;t<d.end;t+=s){const x=X(t);g.fillStyle="#2a2a2a";g.fillRect(x,0,1,H);if(x>58&&x<w-36){g.fillStyle="#a6a6a6";g.fillText(hm(t),x,h-8)}}
+ g.textAlign="left";g.fillStyle="#a6a6a6";g.fillText("UTC",L,h-8);
+ d.traces.forEach((r,i)=>{const y=i*each,top=spec?48:26,th=spec?each*.5-10:each-30,mid=y+top+th/2,v=[...r.lo,...r.hi].filter(x=>x!=null).map(Math.abs);
+  g.textAlign="left";g.font="600 14px system-ui";g.fillStyle="#efefef";g.fillText(r.name,L,y+18);g.font="13px system-ui";
+  if(!v.length){g.fillStyle="#a6a6a6";g.fillText("No recording in this time",L,mid);return}
+  const m=Math.max(...v,5)*1.05,b=W/r.lo.length;g.strokeStyle="#00a888";g.lineWidth=1.2;g.beginPath();let pen=false,gap=0;
+  r.lo.forEach((a,k)=>{if(a==null){if(++gap>25)pen=false;return}gap=0;const x=L+(k+.5)*b,p=mid-r.hi[k]/m*th/2;pen?g.lineTo(x,p):g.moveTo(x,p);g.lineTo(x,mid-a/m*th/2);pen=true});g.stroke();
+  if(spec&&r.spec){const s=r.spec,o=document.createElement("canvas");o.width=s.cols;o.height=s.rows;const z=o.getContext("2d"),im=z.createImageData(s.cols,s.rows);
+   s.z.forEach((v,n)=>{if(v){const p=((s.rows-1-(n/s.cols|0))*s.cols+n%s.cols)*4;im.data.set(shade(v),p);im.data[p+3]=255}});z.putImageData(im,0,0);const sy=y+top+4+th,sh=each-th-top-12;g.drawImage(o,L,sy,W,sh);
+   for(const[f,yy]of[[s.fmax,sy+13],[s.fmin,sy+sh-5]]){const l=f.toFixed(f<1?2:1)+" Hz";g.fillStyle="#191919cc";g.fillRect(L,yy-12,g.measureText(l).width+8,16);g.fillStyle="#efefef";g.fillText(l,L+4,yy)}}});
+ if(arrive){const m=[["P","First waves (P)"],["S","S waves"],["surface","Surface waves"]].filter(([k])=>arrive[k]>=d.start&&arrive[k]<=d.end).map(([k,l])=>[X(arrive[k]),l]);
+  g.strokeStyle="#e76624";g.lineWidth=2;g.setLineDash([5,4]);for(const[x]of m){g.beginPath();g.moveTo(x,24);g.lineTo(x,H);g.stroke()}g.setLineDash([]);g.font="600 13px system-ui";
+  m.forEach(([x,l],i)=>{const W=g.measureText(l).width+12,r=x+W+4<(m[i+1]?.[0]??w),x0=r?x+3:Math.max(0,x-W-3),y=26+(r?0:i*22);g.fillStyle="#191919";g.fillRect(x0,y,W,20);g.fillStyle="#efefef";g.fillText(l,x0+6,y+14)})}}
+let redraw=()=>{};addEventListener("resize",()=>redraw());
+function items(list){const b=el("div","items");for(const c of list){const a=link("/captures#"+c.id,null,"item");a.append(el("b","",c.title),el("span","",when(c.start)));b.append(a)}return b}
+let site;
+async function home(){M.append(el("h1","",site.title),el("p","muted",site.place));
+ text(site.welcome||"Two home-built seismometers, one for up-and-down motion and one for side-to-side motion, recording around the clock.",M);
+ const go=el("p");go.append(link("/live","Open the live graph","btn"));M.append(el("h2","","The last 10 minutes"));
+ const c=el("canvas","plot");c.setAttribute("role","img");c.setAttribute("aria-label","Ground motion over the last 10 minutes");const off=el("p","muted","The recorder is not sending data right now. Saved captures still work.");off.hidden=true;M.append(c,off,go);
+ const caps=await get("/api/captures");if(caps.length){M.append(el("h2","","Latest captures"),items(caps.slice(0,3)));if(caps.length>3){const p=el("p");p.append(link("/captures","See all captures"));M.append(p)}}
+ const load=async()=>{const e=Math.floor((Date.now()/1000-15)/10)*10;try{const d=await get(`/api/traces?start=${e-600}&end=${e}&filter=none`);c.hidden=false;off.hidden=true;redraw=()=>plot(c,d);redraw()}catch{c.hidden=true;off.hidden=false}};
+ await load();setInterval(()=>document.hidden||load(),10000)}
+async function captures(){const id=location.hash.slice(1),caps=await get("/api/captures"),c=caps.find(c=>c.id===id);M.textContent="";redraw=()=>{};
+ if(!c){document.title="Captures · "+site.title;M.append(el("h1","","Captures"),el("p","muted","Events this seismograph recorded, with notes."));M.append(caps.length?items(caps):el("p","","No captures have been published yet."));return}
+ document.title=c.title+" · "+site.title;const back=el("p");back.append(link("/captures#","← All captures"));M.append(back,el("h1","",c.title),el("p","muted",when(c.start)));
+ const v=el("canvas","plot");v.setAttribute("role","img");v.setAttribute("aria-label","Recorded ground motion for "+c.title);M.append(v);
+ if(c.notes)text(c.notes,M);else M.append(el("p","muted","No notes yet."));
+ const q=c.quake;if(q){M.append(el("h2","","The event"));const l=el("dl");for(const[a,b]of[["Type",q.nuclear?"Nuclear test":q.type[0].toUpperCase()+q.type.slice(1)],["Magnitude",q.mag],["Place",q.place],["Time",when(q.time)],["Source","US Geological Survey"]])if(b!=null)l.append(el("dt","",a),el("dd","",b));M.append(l,el("p","muted","Shaking at the time the waves were due can still have another cause."))}
+ let d;try{d=await get("/api/capture?id="+encodeURIComponent(c.id))}catch{v.replaceWith(el("p","muted","The graph for this capture is not available right now."));return}if(location.hash.slice(1)!==id)return;redraw=()=>plot(v,d,null,true);redraw();scrollTo(0,0)}
+function about(){M.append(el("h1","","About"));text(site.about||"This station uses two home-built seismometers. One measures up-and-down motion and the other side-to-side motion. A Raspberry Pi records both around the clock.",M);
+ M.append(el("h2","","How to read the graphs"));text("Times are in UTC, the time used for earthquakes worldwide.\n\nThe green line shows how the ground moved. A flat line means it was quiet, and a burst means something shook.\n\nThe blue band below it shows which frequencies were strongest, with slow waves at the bottom and fast ones at the top. Distant quakes show up as slow waves. Traffic, footsteps and nearby quakes are faster.",M);
+ M.append(el("h2","","World events"));const p=el("p","","Quakes and nuclear tests come from the ");p.append(link("https://earthquake.usgs.gov/","US Geological Survey"),". The program measures when the waves of each one reached the Albuquerque Seismological Laboratory, using its recordings from ",link("https://www.iris.edu/hq/","NSF SAGE"),", and looks for the same waves here.");M.append(p);
+ M.append(el("h2","","How a detection is decided"));const ol=el("ol");for(const x of ["The quake's place, depth and time tell when each kind of wave is due.","Albuquerque's recording shows whether the waves really came, and what they looked like.","Those waves are compared with our own recording at the moment they were due. This is waveform correlation, also called matched filtering. 1 means the same shape.","The same comparison is made at all other moments of the day before. That measures how often ordinary background does as well by accident.","That chance is multiplied by the number of comparisons made for the quake. It counts as detected only when the chance is 1 in 200 or less."])ol.append(el("li","",x));M.append(ol);
+ text("Shaking at the right moment is not enough, because a truck can do that too.\n\nWe tried the method on 796 quakes from four weeks in July and August 2026 that played no part in designing it, with another New Mexico station in place of ours. It found 106 of the 220 that Albuquerque recorded clearly, and 6 that it recorded only weakly. At random moments it raised a false alarm about 1 time in 170. In the first 30 hours of our own recordings, random moments gave a false alarm 3 times in 1,176. That other station is professional and much quieter than ours, so we will find fewer quakes.\n\nSome choices are still judgment: the limit of 1 in 200, the wave speeds and frequencies compared, how long a piece is compared, and how clear a wave must be in Albuquerque first. A match shows that the same waves came through both places. That they came from this quake rests on their timing.",M);
+ const src=el("p","muted","Methods: ");src.append(link("https://doi.org/10.1111/j.1365-246X.2006.02865.x","Gibbons and Ringdal 2006"),", waveform correlation. ",link("https://doi.org/10.1785/0120140140","Slinkard and others 2014"),", measuring false alarms from the recording itself. ",link("https://doi.org/10.2202/1544-6115.1585","Phipson and Smyth 2010"),", chances counted from trials.");M.append(src,el("p","muted","The live data is about 15 to 25 seconds behind. This station is a hobby project and is not an earthquake warning service."))}
+async function alerts(){M.textContent="";M.append(el("h1","","Alerts"),el("p","","Get a message on this phone when the seismograph detects a quake or a nuclear test."));
+ if(!("serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window)){M.append(el("p","","On an iPhone, alerts work only from the Home Screen icon, with iOS 16.4 or later. In Safari, tap Share, then Add to Home Screen. Open the new icon, then choose Alerts."));return}
+ const reg=await navigator.serviceWorker.register("/sw.js"),sub=await reg.pushManager.getSubscription();let key=(await get("/api/alerts")).key;
+ if(sub&&Notification.permission==="granted"){const b=el("button","btn","Turn off on this phone");b.onclick=async()=>{await sub.unsubscribe();alerts()};
+  M.append(el("p","","Alerts are set up on this phone."),b,el("h2","","Not getting any?"),el("p","","Ask for a new code and connect this phone again."))}
+ if(Notification.permission==="denied"){M.append(el("p","","Notifications are blocked for this site. Allow them in the phone's Settings, under Notifications, then open this page again."));return}
+ const f=el("form"),i=el("input"),l=el("label","","Code from the seismograph's owner"),b=el("button","btn","Turn on alerts"),out=el("p");i.autocomplete="off";i.autocapitalize="characters";i.spellcheck=false;i.placeholder="ABCD-2345";i.maxLength=20;i.required=true;l.append(i);out.setAttribute("role","status");f.append(l,b);M.append(f,out);
+ f.onsubmit=async e=>{e.preventDefault();b.disabled=true;out.textContent="Connecting.";
+  try{if(await Notification.requestPermission()!=="granted")throw Error("Alerts need your permission. Tap Turn on alerts again, then Allow.");
+   key=key||(await get("/api/alerts")).key;if(!key)throw Error("No code is active. Ask for a new one.");
+   const old=await reg.pushManager.getSubscription();if(old)await old.unsubscribe();
+   const raw=Uint8Array.from(atob(key.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0)),s=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:raw});
+   const r=await fetch("/api/alerts/join",{method:"POST",body:JSON.stringify({code:i.value,phone:s})});
+   if(!r.ok){await s.unsubscribe();throw Error((await r.json().catch(()=>({}))).error||"This did not work. Please try again in a minute.")}
+   M.replaceChildren(el("h1","","Alerts are on"),el("p","","A first message is on its way to this phone. After that, one comes for each detected quake."))}
+  catch(x){out.textContent=x.message;b.disabled=false}}}
+if(navigator.standalone||matchMedia("(display-mode: standalone)").matches||location.pathname==="/alerts")document.getElementById("na").hidden=false;
+(async()=>{const path=location.pathname;for(const a of document.querySelectorAll("nav a"))if(a.pathname===path)a.setAttribute("aria-current","page");
+ try{site=await get("/api/site");document.getElementById("demo").hidden=!site.demo;document.title=({"/about":"About · ","/alerts":"Alerts · "}[path]||"")+site.title;
+  if(path==="/captures"){addEventListener("hashchange",captures);await captures()}else await({"/about":about,"/alerts":alerts}[path]||home)()}
+ catch(e){if(!M.textContent)M.append(el("p","","The station is not answering right now. Please try again in a minute."))}})();
+</script>
+</body>
+</html>
