@@ -35,7 +35,8 @@ Then open http://localhost:8080 for the home screen and http://localhost:8082 fo
 ## What you need for the real thing
 
 - A Raspberry Pi 4B with 4 GB of memory, running Ubuntu 26.04.
-- Two sensors on USB serial adapters. Each sends plain whole numbers, one per line, at 9600 baud. Ours send about 8.7 readings a second.
+- Two sensors with serial output, each on a USB serial adapter. Ours are home-built and use [Infiltec](https://www.infiltec.com/seismo/) seismometer electronics, which filter the signal and turn it into numbers. The Infiltec page also has building instructions and background.
+- Other electronics work too if they send plain whole numbers, one per line, at 9600 baud. Ours send about 8.7 readings a second, from -32767 to +32767.
 - Optional: a USB drive for the recordings, and a second Pi (a 3B is enough) for the website.
 
 ## Set it up
@@ -109,4 +110,4 @@ We tried this with a professional New Mexico station in place of ours, on 796 qu
 
 ## Credits
 
-Earthquakes, faults and plate boundaries: US Geological Survey. Albuquerque's recordings: NSF SAGE (EarthScope). Map outlines: Natural Earth. Space data: The Space Devs, CelesTrak and Open-Meteo. Stars: Hipparcos catalog via d3-celestial. The Rocket Man drawing: Melissa, 2004.
+Sensor electronics: [Infiltec](https://www.infiltec.com/seismo/). Earthquakes, faults and plate boundaries: US Geological Survey. Albuquerque's recordings: NSF SAGE (EarthScope). Map outlines: Natural Earth. Space data: The Space Devs, CelesTrak and Open-Meteo. Stars: Hipparcos catalog via d3-celestial. The Rocket Man drawing: Melissa, 2004.
