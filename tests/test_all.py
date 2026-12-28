@@ -514,6 +514,18 @@ class T(unittest.TestCase):
         s.assertRaises(push.Denied,p.join,code,me); old=p.code()["code"]; new=p.code()["code"]; s.assertRaises(push.Denied,p.join,old,me)
         with mock.patch.object(push.time,"time",lambda t=time.time():t+push.LASTS+9): s.assertRaises(push.Denied,p.join,new,me)
         p.join(new,me); key=p.book["key"]; s.assertTrue(push.Phone(c,None).on); p.code(); s.assertEqual(p.book["key"],key); s.assertTrue(p.on)      # another code changes nothing for the phone that is connected
+    def test_a_refusal_says_why_without_secrets(s):
+        import push, alert
+        c,_,fail=s.pushes(); me,_=s.phone()
+        for e,why in((urllib.error.HTTPError("x",403,"",{},None),"code 403"),(urllib.error.HTTPError("x",503,"",{},None),"code 503"),(urllib.error.URLError("x"),"could not be reached")):
+            p=push.Phone(c,alert.post); code=p.code()["code"]; fail[:]=[e]
+            with s.assertRaises(push.Denied) as d: p.join(code,me)
+            s.assertIn(why,d.exception.why); s.assertFalse(p.on)
+            for w in(code,me["endpoint"],me["keys"]["auth"]): s.assertNotIn(w,d.exception.why+str(d.exception))
+        def bad(*a): raise RuntimeError("SECRET1")
+        p=push.Phone(c,bad)
+        with s.assertRaises(push.Denied) as d: p.join(p.code()["code"],me)
+        s.assertEqual(d.exception.why,"RuntimeError")
     def test_alerts_go_one_way_and_a_lost_phone_is_reported(s):
         import alert, contextlib
         c,out,fail=s.pushes(); json.dump({"service":"ntfy","topic":"TOPICKEY"},open(c["alert_file"],"w")); a=alert.Alerts(c); me,read=s.phone(); a.phone.join(a.phone.code()["code"],me); out.clear(); a.ready(); q=lambda i:{**s.quake(time.time()+i)[0],"id":str(i),"lat":i*2.}
@@ -525,6 +537,36 @@ class T(unittest.TestCase):
             os.remove(c["alert_file"]); st=a.status(); s.assertFalse(st["on"]); s.assertTrue(st["lost"]); a=alert.Alerts(c); s.assertTrue(a.status()["lost"]); s.assertRaises(ValueError,a.test)
             a.phone.join(a.phone.code()["code"],me); s.assertIsNone(a.status()["lost"])
         s.assertNotIn("SECRET1",log.getvalue())
+    def test_a_new_sample_rate_is_followed(s):
+        r=np.random.default_rng(1)
+        for old,new in((8.72,18.),(8.72,33.5),(18.,8.72)):
+            c=recorder.Clock(); T=[]; out=[]; t=1.8e9
+            for rate,n in((old,400),(new,1500)):
+                for i in range(n): T.append(t); out+=c.add(t+abs(r.normal(0,.003)),len(T)-1); t+=1/rate
+            out+=c.finish(); s.assertEqual([v for _,v,_ in out],list(range(1900))); off=[abs(a-T[v]) for a,v,_ in out]; s.assertLess(sum(x>.05 for x in off),12); s.assertLess(max(off),.8); s.assertEqual(sum(n for *_,n in out),2); s.assertAlmostEqual(c.rate,new,delta=.02)
+        c=recorder.Clock(); out=[]                             # a pause of the computer, after which the waiting readings come at once
+        for i in range(3000): t=1.8e9+i/8.72; h=i%500/8.72; out+=c.add(t if not 40<h<40.8 else 1.8e9+(i//500*500)/8.72+40.8,i)
+        s.assertEqual(sum(n for *_,n in out),1); s.assertLess(max(abs(a-1.8e9-v/8.72) for a,v,_ in out),.12)
+    def test_records_keep_the_rate_they_were_taken_at(s):
+        c=cfg(s.d); x=recorder.Sensor(c["sensors"][0],recorder.Store(c)); t=T0=1.8e9; T=[]
+        for rate,n in((8.72,250),(18.,900)):
+            for i in range(n): T.append(t); x.keep(x.clock.add(t,len(T)-1)); t+=1/rate
+            t+=8                                               # the time it takes to unplug it, change the switch and plug it in again
+        x.keep(x.clock.finish()); x.flush(); t,v=x.window(T0-9,t); s.assertEqual(len(t),1150); s.assertLess(np.abs(t-np.array(T)[v.astype(int)]).max(),.01); s.assertTrue((np.diff(t)>0).all())
+    def test_a_short_stop_leaves_a_short_blank(s):
+        for span in (600,3600):
+            t=np.arange(0,span,1/21.28); t=t[(t<span*.6)|(t>span*.6+5)]; v=np.random.default_rng(1).normal(0,20,len(t))
+            r=signals.spectrogram(t,v,0,span); z=np.array(r["z"]).reshape(r["rows"],r["cols"]); blank=int((z==0).all(axis=0).sum())
+            s.assertLessEqual(blank,5/span*r["cols"]+1); s.assertGreaterEqual(blank,int(5/span*r["cols"]))
+    def test_a_day_with_two_rates_reads_as_one(s):
+        for new in 18.,33.5:
+            a,b=[np.arange(0,h*3600,1/r)+at for h,r,at in((5,8.72,0),(4,new,5*3600+40))]; t=np.r_[a,b]; q=lambda t:100*np.sin(2*np.pi*.05*t)+60*np.sin(2*np.pi*1.3*t); s.assertEqual(signals.pieces(t),[(0,len(a)),(len(a),len(t))])
+            w=signals.bandpass(t,q(t),.8,3); k=((t>99)&(t<5*3600-99))|((t>5*3600+140)&(t<t[-1]-99)); s.assertLess(np.abs(w-60*np.sin(2*np.pi*1.3*t))[k].max(),6)
+            u,x=signals.uniform(t,q(t)); s.assertAlmostEqual(np.median(np.diff(u[-9000:])),1/8.72,3); k=(u>5*3600+140)&(u<u[-1]-99); s.assertLess(np.abs(x-q(u))[k].max(),6); z=signals.spectrogram(t,q(t),0,9*3600+40)["z"]; z=np.array(z).reshape(-1,300) if len(z)%300==0 else np.array(z); s.assertLess((z==0).mean(),.02)
+        s.assertIs(signals.uniform(a,a)[0],a)
+        n=60000; r=np.random.default_rng(2)                    # the ringing is measured the same at every rate
+        for rate in 18.,33.5:
+            t,v,_=s.ringer(n=int(7000*rate),rate=rate); f,z=signals.ringing(t,v); s.assertAlmostEqual(f,.612,delta=.01); s.assertLess(abs(np.log(z/.026)),.4)
     def test_speed_24h(s):
         a=App(cfg(s.d),start=False); t=time.time()-86400+np.arange(751000)/8.7; fill(a,t,np.random.randint(-99,99,len(t)))
         z=time.time(); r=a.traces(t[0],t[-1],1100,"far",True); z=time.time()-z; print(f"24 h view: {z:.2f} s, {len(json.dumps(r))//1000} kB"); s.assertLess(z,2)

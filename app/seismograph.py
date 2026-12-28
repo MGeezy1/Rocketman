@@ -14,7 +14,7 @@ from local import Local
 from push import Denied
 from world import World
 
-VERSION = 18
+VERSION = 21
 HERE = os.path.dirname(os.path.abspath(__file__))
 FILES = {"/": ("index.html", "text/html; charset=utf-8"), "/land.json": ("land.json", "application/json"),
          "/map.json": ("map.json", "application/json"), "/faults.json": ("faults.json", "application/json"),
@@ -368,10 +368,13 @@ def handler(app):
                 self.note("connected a phone")
                 self.send(200, {})
             except Denied as e:
+                self.note("refused a phone: " + str(e) + (f" ({e.why})" if e.why else ""))
                 self.send(403, {"error": str(e)})
             except (KeyError, TypeError, ValueError):
+                self.note("refused a phone: its sign-up could not be read")
                 self.send(400, {"error": "This could not be read. Please try again."})
             except OSError:
+                self.note("could not save a phone")
                 self.send(500, {"error": "The recorder could not save this phone."})
     return H
 

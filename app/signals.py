@@ -4,13 +4,33 @@ import numpy as np
 
 
 def pieces(t):
-    """Index ranges without gaps."""
+    """Index ranges without gaps. A step is a gap when it is much longer than the steps around it, so recordings
+    from before and after a change of the sample rate both stay whole."""
     if len(t) < 2:
         return [(0, len(t))]
     d = np.diff(t)
-    cut = np.flatnonzero(d > 3 * np.median(d)) + 1
+    near = np.minimum(np.append(d[1:], d[-1]), np.append(d[0], d[:-1])) if len(d) > 2 else np.median(d)
+    cut = np.flatnonzero((d > 3 * np.median(d)) & (d > 3 * near)) + 1
     e = [0, *cut.tolist(), len(t)]
     return list(zip(e, e[1:]))
+
+
+def uniform(t, v):
+    """The same recording at one sample rate, the slowest in it, for what needs equal steps. Unchanged when the rate
+    never changed."""
+    runs = [(a, b, (t[b - 1] - t[a]) / (b - a - 1)) for a, b in pieces(t) if b - a >= 64]
+    if not runs or max(r[2] for r in runs) < 1.2 * min(r[2] for r in runs):
+        return t, v
+    step, T, V = max(r[2] for r in runs), [], []
+    for a, b, d in runs:
+        if step > 1.2 * d:
+            x = np.arange(t[a], t[b - 1], step)
+            T.append(x)
+            V.append(np.interp(x, t[a:b], bandpass(t[a:b], v[a:b], None, 0.4 / step) + np.linspace(v[a:a + 8].mean(), v[b - 8:b].mean(), b - a)))
+        else:
+            T.append(t[a:b])
+            V.append(v[a:b])
+    return np.concatenate(T), np.concatenate(V)
 
 
 def peak(t, v, a, settle=20):
@@ -32,7 +52,7 @@ def bandpass(t, v, lo, hi):
         if n < 16:
             continue
         x = v[a:b] - np.linspace(v[a:a + 8].mean(), v[b - 8:b].mean(), n)
-        pad = min(n - 1, 2000)
+        pad = min(n - 1, max(2000, int(230 * (n - 1) / (t[b - 1] - t[a]))))
         x = np.concatenate([-x[pad:0:-1], x, -x[-2:-pad - 2:-1]])
         size = 1 << (len(x) - 1).bit_length()
         f = np.fft.rfftfreq(size, (t[b - 1] - t[a]) / (n - 1))
@@ -60,6 +80,7 @@ def spectrogram(t, v, a, b, cols=300, rows=48, fmin=0.02, fine=False):
     """Loudness (0-255) by time and frequency, low frequencies in row 0. fine: more detail, sent as base64."""
     if fine:
         cols, rows = 800, 96
+    t, v = uniform(t, v)
     if len(t) < 64:
         return None
     dt = float(np.median(np.diff(t)))
@@ -72,9 +93,15 @@ def spectrogram(t, v, a, b, cols=300, rows=48, fmin=0.02, fine=False):
     pick = np.clip(np.searchsorted(f, np.sqrt(edges[1:] * edges[:-1])), 1, len(f) - 1)
     out = np.full((rows, cols), np.nan)
     at = a + (np.arange(cols) + .5) / cols * (b - a)
-    i = np.minimum(np.maximum(0, np.searchsorted(t, at) - n // 2), len(t) - n)
     if len(t) < n:
         return None
+    # Each column is measured over n samples around it. Next to a gap they are taken from its own side only,
+    # so a short stop of the recorder leaves a blank as short as the stop itself.
+    i = np.minimum(np.maximum(0, np.searchsorted(t, at) - n // 2), len(t) - n)
+    for p, q in pieces(t):
+        if q - p >= n:
+            own = (t[p] - dt <= at) & (at <= t[q - 1] + dt)
+            i[own] = np.clip(i[own], p, q - n)
     ok = (t[i + n - 1] - t[i] <= 1.05 * n * dt) & (t[i] - dt <= at) & (at <= t[i + n - 1] + dt)
     if not ok.any():
         return None
@@ -87,11 +114,15 @@ def spectrogram(t, v, a, b, cols=300, rows=48, fmin=0.02, fine=False):
             "z": base64.b64encode(z.tobytes()).decode() if fine else z.tolist()}
 
 
-def ringing(t, v, lo=0.35, hi=1.1, n=1024):
+def ringing(t, v, lo=0.35, hi=1.1, secs=117.5):
     """The note a sensor rings on after every bump, as (frequency, damping), or None if it does not ring.
 
     A pendulum or spring with little damping makes a sharp peak in the everyday background. The shape of that peak is
     fitted, so nothing has to be known about the sensor, and damping added later is noticed."""
+    t, v = uniform(t, v)
+    if len(t) < 64:
+        return None
+    n = int(round(secs / float(np.median(np.diff(t)))))      # long enough to see how sharp the note is, at any sample rate
     win, all_ = np.hanning(n), []
     for a, b in pieces(t):
         for i in range(a, b - n + 1, n // 2):
@@ -120,7 +151,7 @@ def unring(t, v, ring, z=0.7):
     for a, b in pieces(t):
         if b - a < 16:
             continue
-        x, pad = v[a:b] - np.median(v[a:b]), 2000
+        x, pad = v[a:b] - np.median(v[a:b]), max(2000, int(230 * (b - a - 1) / (t[b - 1] - t[a])))
         size = 1 << (b - a + pad).bit_length()
         w = np.fft.rfftfreq(size, (t[b - 1] - t[a]) / (b - a - 1)) / f0
         out[a:b] = np.fft.irfft(np.fft.rfft(x, size) * (1 - w ** 2 + 2j * z0 * w) / (1 - w ** 2 + 2j * z * w), size)[:b - a]

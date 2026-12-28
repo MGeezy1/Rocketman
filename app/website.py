@@ -69,7 +69,7 @@ class Pages(BaseHTTPRequestHandler):
             files = HOME_FILES if home else FILES
             if u.path in files:
                 body, zipped = packed(files[u.path][0])
-                return self.send(200, body, files[u.path][1], 0 if u.path == "/sw.js" else 300, zipped)
+                return self.send(200, body, files[u.path][1], 0 if u.path in ("/sw.js", "/alerts") else 300, zipped)
             if home and u.path == "/api/space":
                 body = self.space()
                 return self.send(200, body, "application/json", 60, True) if body else self.send(404)

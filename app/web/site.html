@@ -26,6 +26,7 @@ p{max-width:68ch;margin:0 0 1em}.muted{color:var(--ink2)}a{color:#6aabf1}
 form label{display:block;margin:0 0 14px}form input{display:block;width:100%;max-width:320px;margin-top:6px;padding:12px;font:600 20px/1.3 ui-monospace,monospace;letter-spacing:.08em;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px}button.btn{border:0;font:inherit;font-weight:600;cursor:pointer}button.btn:disabled{opacity:.6}
 dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 24px;margin:0 0 1em}dt{color:var(--ink2)}dd{margin:0}
 @media(max-width:700px){main{padding:24px 16px 48px}h1{font-size:29px}h2{margin-top:32px}nav a{padding:13px min(14px,calc((100vw - 262px)/10))}.btn{display:block;text-align:center;padding:12px 16px}}
+.note{border:1px solid currentColor;border-radius:8px;padding:12px 14px;font-weight:600}
 </style>
 </head>
 <body>
@@ -80,22 +81,33 @@ function about(){M.append(el("h1","","About"));text(site.about||"This station us
  M.append(el("h2","","How a detection is decided"));const ol=el("ol");for(const x of ["The quake's place, depth and time tell when each kind of wave is due.","Albuquerque's recording shows whether the waves really came, and what they looked like.","Those waves are compared with our own recording at the moment they were due. This is waveform correlation, also called matched filtering. 1 means the same shape.","The same comparison is made at all other moments of the day before. That measures how often ordinary background does as well by accident.","That chance is multiplied by the number of comparisons made for the quake. It counts as detected only when the chance is 1 in 200 or less."])ol.append(el("li","",x));M.append(ol);
  text("Shaking at the right moment is not enough, because a truck can do that too.\n\nWe tried the method on 796 quakes from four weeks in July and August 2026 that played no part in designing it, with another New Mexico station in place of ours. It found 106 of the 220 that Albuquerque recorded clearly, and 6 that it recorded only weakly. At random moments it raised a false alarm about 1 time in 170. In the first 30 hours of our own recordings, random moments gave a false alarm 3 times in 1,176. That other station is professional and much quieter than ours, so we will find fewer quakes.\n\nSome choices are still judgment: the limit of 1 in 200, the wave speeds and frequencies compared, how long a piece is compared, and how clear a wave must be in Albuquerque first. A match shows that the same waves came through both places. That they came from this quake rests on their timing.",M);
  const src=el("p","muted","Methods: ");src.append(link("https://doi.org/10.1111/j.1365-246X.2006.02865.x","Gibbons and Ringdal 2006"),", waveform correlation. ",link("https://doi.org/10.1785/0120140140","Slinkard and others 2014"),", measuring false alarms from the recording itself. ",link("https://doi.org/10.2202/1544-6115.1585","Phipson and Smyth 2010"),", chances counted from trials.");M.append(src,el("p","muted","The live data is about 15 to 25 seconds behind. This station is a hobby project and is not an earthquake warning service."))}
+// An iPhone asks only once for each icon, and may not list the icon in its Settings. A new icon is asked again.
+const allow=()=>"standalone" in navigator?"This phone has notifications turned off for this icon, and it won't ask again. Remove the Seismograph icon from the Home Screen. In Safari, open "+location.host+"/alerts, tap Share, then Add to Home Screen, and leave Open as Web App on. Open the new icon, choose Alerts, and tap Allow when asked.":"Notifications are blocked for this site. Allow them in the browser's settings for this site, then open this page again.";
 async function alerts(){M.textContent="";M.append(el("h1","","Alerts"),el("p","","Get a message on this phone when the seismograph detects a quake or a nuclear test."));
  if(!("serviceWorker" in navigator&&"PushManager" in window&&"Notification" in window)){M.append(el("p","","On an iPhone, alerts work only from the Home Screen icon, with iOS 16.4 or later. In Safari, tap Share, then Add to Home Screen. Open the new icon, then choose Alerts."));return}
- const reg=await navigator.serviceWorker.register("/sw.js"),sub=await reg.pushManager.getSubscription();let key=(await get("/api/alerts")).key;
+ let reg,sub,key;try{reg=await navigator.serviceWorker.register("/sw.js");sub=await reg.pushManager.getSubscription();key=(await get("/api/alerts")).key}
+ catch{const b=el("button","btn","Try again");b.onclick=alerts;M.append(el("p","","Alerts can't be set up right now. Check the internet connection and try again. If that doesn't help, close the page and open it again."),b);return}
  if(sub&&Notification.permission==="granted"){const b=el("button","btn","Turn off on this phone");b.onclick=async()=>{await sub.unsubscribe();alerts()};
   M.append(el("p","","Alerts are set up on this phone."),b,el("h2","","Not getting any?"),el("p","","Ask for a new code and connect this phone again."))}
- if(Notification.permission==="denied"){M.append(el("p","","Notifications are blocked for this site. Allow them in the phone's Settings, under Notifications, then open this page again."));return}
- const f=el("form"),i=el("input"),l=el("label","","Code from the seismograph's owner"),b=el("button","btn","Turn on alerts"),out=el("p");i.autocomplete="off";i.autocapitalize="characters";i.spellcheck=false;i.placeholder="ABCD-2345";i.maxLength=20;i.required=true;l.append(i);out.setAttribute("role","status");f.append(l,b);M.append(f,out);
- f.onsubmit=async e=>{e.preventDefault();b.disabled=true;out.textContent="Connecting.";
-  try{if(await Notification.requestPermission()!=="granted")throw Error("Alerts need your permission. Tap Turn on alerts again, then Allow.");
-   key=key||(await get("/api/alerts")).key;if(!key)throw Error("No code is active. Ask for a new one.");
-   const old=await reg.pushManager.getSubscription();if(old)await old.unsubscribe();
-   const raw=Uint8Array.from(atob(key.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0)),s=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:raw});
-   const r=await fetch("/api/alerts/join",{method:"POST",body:JSON.stringify({code:i.value,phone:s})});
-   if(!r.ok){await s.unsubscribe();throw Error((await r.json().catch(()=>({}))).error||"This did not work. Please try again in a minute.")}
-   M.replaceChildren(el("h1","","Alerts are on"),el("p","","A first message is on its way to this phone. After that, one comes for each detected quake."))}
-  catch(x){out.textContent=x.message;b.disabled=false}}}
+ if(Notification.permission==="denied"){M.append(el("p","",allow()));return}
+ // Every step says what it is doing, above the code, where the phone's keyboard does not cover it. None may wait forever.
+ const f=el("form"),i=el("input"),l=el("label","","Code from the seismograph's owner"),b=el("button","btn","Turn on alerts"),out=el("p","note");i.autocomplete="off";i.autocapitalize="characters";i.spellcheck=false;i.placeholder="ABCD-2345";i.maxLength=20;l.append(i);out.setAttribute("role","status");out.hidden=true;f.noValidate=true;b.type="button";f.append(l,b);M.append(out,f);
+ const say=t=>{out.textContent=t;out.hidden=false;out.scrollIntoView({block:"center"})};
+ const within=(secs,job,late)=>{let k;return Promise.race([job,new Promise((_,no)=>{k=setTimeout(()=>no(Error(late)),secs*1000)})]).finally(()=>clearTimeout(k))};
+ let busy=false;const go=async()=>{if(busy)return;if(i.value.replace(/[^a-z0-9]/gi,"").length!==8){say("Type the 8 letters and numbers of the code first.");return}
+  busy=b.disabled=true;let sub=null;
+  try{const asked=Notification.requestPermission();i.blur();say("Step 1 of 3: asking for your permission. Tap Allow.");      // the phone allows the question only straight after a tap
+   if(await within(60,asked,"The phone did not ask, or got no answer. Close this app completely, open it again and try once more. If that doesn't help, remove the icon and add it again from Safari.")!=="granted")throw Error(Notification.permission==="denied"?allow():"Alerts need your permission. Tap Turn on alerts again, then Allow.");
+   say("Step 2 of 3: signing up with the phone's alert service.");const slow="The phone's alert service is not answering. Close this app completely, open it again and try once more. Switching from Wi-Fi to mobile data can also help.";
+   key=key||(await within(15,get("/api/alerts"),"The seismograph is not answering. Please try again in a minute.")).key;if(!key)throw Error("No code is active. Ask for a new one.");
+   const on=await within(15,navigator.serviceWorker.ready,slow),old=await within(15,on.pushManager.getSubscription(),slow);if(old)await within(15,old.unsubscribe(),slow);
+   const raw=Uint8Array.from(atob(key.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0));sub=await within(30,on.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:raw}),slow);
+   say("Step 3 of 3: checking the code.");
+   const r=await within(50,fetch("/api/alerts/join",{method:"POST",body:JSON.stringify({code:i.value,phone:sub})}),"The seismograph is not answering. Please try again in a minute.");
+   if(!r.ok)throw Error((await r.json().catch(()=>({}))).error||"This did not work. Please try again in a minute.");
+   M.replaceChildren(el("h1","","Alerts are on"),el("p","","A first message is on its way to this phone. After that, one comes for each detected quake."));scrollTo(0,0)}
+  catch(x){if(sub)sub.unsubscribe().catch(()=>{});say(x instanceof DOMException?`The phone refused: ${x.message||x.name}. Close this app completely, open it again and try once more.`:x?.message||"This did not work. Please try again.");busy=b.disabled=false}};
+ b.onclick=go;f.onsubmit=e=>{e.preventDefault();go()}}
 if(navigator.standalone||matchMedia("(display-mode: standalone)").matches||location.pathname==="/alerts")document.getElementById("na").hidden=false;
 (async()=>{const path=location.pathname;for(const a of document.querySelectorAll("nav a"))if(a.pathname===path)a.setAttribute("aria-current","page");
  try{site=await get("/api/site");document.getElementById("demo").hidden=!site.demo;document.title=({"/about":"About · ","/alerts":"Alerts · "}[path]||"")+site.title;

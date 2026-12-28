@@ -4,6 +4,8 @@ A home seismograph for two home-built sensors and a Raspberry Pi. It records aro
 
 **See it running:** [seismo.rocketman55.net](https://seismo.rocketman55.net), near Albuquerque, New Mexico. Its home page is [rocketman55.net](https://rocketman55.net).
 
+**Read more:** [User manual](docs/MANUAL.md) · [Hardware](docs/HARDWARE.md)
+
 ![Live traces of both sensors, with frequency bands, a map and a list of world events](docs/traces.png)
 
 *All pictures here show the built-in demo, with simulated data.*
@@ -35,21 +37,26 @@ Then open http://localhost:8080 for the home screen and http://localhost:8082 fo
 ## What you need for the real thing
 
 - A Raspberry Pi 4B with 4 GB of memory, running Ubuntu 26.04.
-- Two sensors with serial output, each on a USB serial adapter. Ours are home-built and use the [Infiltec QM-1.0](https://www.infiltec.com/seismo/), electronics for long-period sensors, which filter the signal and turn it into numbers. The Infiltec page also has building instructions and background.
-- Other electronics work too if they send plain whole numbers, one per line, at 9600 baud. Ours send about 8.7 readings a second, from -32767 to +32767.
+- Two sensors that send plain whole numbers, one per line, at 9600 baud, each on a USB serial adapter.
 - Optional: a USB drive for the recordings, and a second Pi (a 3B is enough) for the website.
+
+**Our own hardware:** two home-built sensors, a long horizontal pendulum and a smaller vertical one, each with [Infiltec QM-1.0](https://www.infiltec.com/seismo/) electronics that send about 21 readings a second. [More about the hardware](docs/HARDWARE.md).
+
+**Connecting your own?** The [user manual](docs/MANUAL.md) says what works, what is untested, and how to set it up step by step.
 
 ## Set it up
 
-Copy this folder to the Pi, then run these there:
+On the Pi:
 
 ```
+git clone https://github.com/MGeezy1/Rocketman
+cd Rocketman
 sudo bash seismo-setup.sh     # install the program, network time and automatic start
 sudo seismo sensors           # find and test both sensors, then start recording
 sudo seismo screen home       # let other computers at home open the screen
 ```
 
-The setup never formats a drive and never deletes recordings. To update, run `sudo bash seismo-setup.sh` again from the newer copy. Settings and recordings are kept.
+The setup never formats a drive and never deletes recordings. To update, run `git pull` in that folder, then `sudo bash seismo-setup.sh` again. Settings and recordings are kept.
 
 | Command | What it does |
 |---|---|
@@ -106,6 +113,7 @@ We tried this with a professional New Mexico station in place of ours, on 796 qu
 | `app/alert.py`, `push.py` | Phone alerts |
 | `app/web/` | The pages and map data |
 | `splash-source/` | The Rocket Man home page. Edit `page.html`, run `python3 build.py` in that folder, then move the new `splash.html` to `app/web/` |
+| `docs/` | The user manual, the hardware page and pictures |
 | `tests/` | `python3 tests/test_all.py` (also needs obspy) and `bash tests/test_setup.sh` |
 
 ## Credits

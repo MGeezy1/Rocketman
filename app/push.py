@@ -19,7 +19,8 @@ LASTS, TRIES = 3600, 20
 
 
 class Denied(Exception):
-    """The sign-up is not accepted. The text is safe to show to a visitor."""
+    """The sign-up is not accepted. The text is safe to show to a visitor, and why, for the log, holds no secrets."""
+    why = ""
 
 
 def b64(x):
@@ -125,8 +126,10 @@ class Phone:
             phone = checked(sub)
             try:
                 self.send("Alerts are on. You get one when a quake is detected.", "on", phone)
-            except Exception:
-                raise Denied("The phone's push service did not accept this. Please try again.") from None
+            except Exception as e:
+                no = Denied("The phone's push service did not accept this. Please try again.")
+                no.why = str(e) if type(e).__module__ == "alert" or type(e) is OSError else type(e).__name__     # our own words only
+                raise no from None
             self.waiting = None
             self.keep(phone=phone, since=time.time(), lost=None)
 

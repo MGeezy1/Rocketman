@@ -48,6 +48,7 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 400px;
 .lvl{display:inline-block;font-size:12px;font-weight:700;border-radius:4px;padding:1px 6px;margin-right:6px;border:1.5px solid var(--orange);white-space:nowrap}.lvl.high{background:var(--orange);color:#fff}.lvl.low{border-color:var(--ink2);border-style:dashed;font-weight:600}
 @media(max-width:1000px){#pop{max-height:44%!important}}.why{list-style:none;counter-reset:n;margin:0;padding:8px 12px 10px;font-size:14px;line-height:1.4}.why li{display:grid;grid-template-columns:20px 1fr;padding:3px 0;counter-increment:n}.why li::before{content:counter(n);color:var(--ink2);font-weight:700}.why li.note::before{content:""}.why small{display:block;color:inherit;font-size:13px;padding-top:2px}#pop .why b{font-size:inherit}#list>.why{background:var(--on);border-bottom:1px solid var(--grid)}#pop .why{padding:4px 0}#pop{max-height:calc(100% - 20px);overflow:auto}
 .tag{display:inline-grid;place-items:center;min-width:21px;height:21px;border-radius:11px;background:var(--orange);color:#fff;font-size:13px;font-weight:700;margin-right:7px}
+#plot #nib{left:auto;width:48px}
 #over{cursor:crosshair;touch-action:pan-y}
 #tip{position:absolute;pointer-events:none;background:#000d;color:#fff;border:1px solid var(--line);border-radius:6px;padding:5px 9px;font-size:13px;white-space:pre;display:none;z-index:2}
 #right{display:flex;flex-direction:column;gap:12px;min-height:0}
@@ -120,7 +121,7 @@ textarea{width:100%;font:inherit;color:inherit;background:var(--btn);border:1px 
 <main>
  <section id="left" class="card" aria-label="Recordings"><div id="sheet" class="drum"><canvas id="paper"></canvas><canvas id="ink"></canvas><canvas id="mark"></canvas><div id="dtip"></div></div><div id="world" class="atlasonly"><canvas id="wbase"></canvas><canvas id="wtop" role="img" aria-label="Map of USGS earthquakes. The same earthquakes are in the list beside it."></canvas><div id="wtip"></div><div id="pop" class="card" hidden></div><div id="zoom"><button data-z="2" aria-label="Zoom in">+</button><button data-z="0.5" aria-label="Zoom out">−</button></div></div>
   <div id="key" class="atlasonly"><span><i style="background:#ff5a36"></i>Past hour</span><span><i style="background:#f5a524"></i>Past day</span><span><i style="background:var(--older)"></i>Older</span><span id="khit"></span><span>▲ Nuclear test</span><span><i class="l" style="border-color:var(--fault)"></i>Fault, moved in the past 15,000 years</span><span><i class="l" style="border-color:var(--fault2)"></i>Older or undated fault</span><span><i class="l" style="border-color:var(--plate)"></i>Plate boundary</span><span>Earthquakes, faults (US only) and plates: USGS. Outlines: Natural Earth.</span></div>
-  <div id="plot" class="traces"><canvas id="base"></canvas><canvas id="over"></canvas><div id="tip"></div></div></section>
+  <div id="plot" class="traces"><canvas id="base"></canvas><canvas id="nib" hidden></canvas><canvas id="over"></canvas><div id="tip"></div></div></section>
  <section id="right">
   <div id="nowcard" class="card drum"><h2>Right now</h2><canvas id="nowc" role="img" aria-label="The last few minutes from both sensors"></canvas></div>
   <div id="mapcard" class="card traces"><canvas id="map" aria-label="Map of recent events"></canvas>
@@ -146,10 +147,14 @@ const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=nu
 const ramp=h=>h.map(h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16))),RAMPS=[["#191919","#0e3d7e","#0f4a96","#1757ac","#2370cd","#338ced","#6aabf1","#9dc8f7","#cce3fd"],["#fafcfa","#cce3fd","#9dc8f7","#6aabf1","#338ced","#2370cd","#1757ac","#0f4a96","#0e3d7e"]].map(ramp);let RAMP=RAMPS[0];
 const shade=z=>{const p=z/255*(RAMP.length-1),i=Math.min(RAMP.length-2,p|0),f=p-i;return RAMP[i].map((a,k)=>a+(RAMP[i+1][k]-a)*f)};
 const SPANS=[["2 min",120],["10 min",600],["1 hour",3600],["6 hours",21600],["24 hours",86400]];
-let span=600,end=null,data=null,st=null,quakes=[],saved=[],land=[],picked=null,sel=null,hover=null,tab="w",skew=0,busy=false,paper=false,atlas=false;
+let span=600,end=null,data=null,st=null,quakes=[],saved=[],land=[],picked=null,sel=null,hover=null,tab="w",skew=(Date.now()-performance.now())/1000,busy=false,paper=false,atlas=false;
 // The event taken from a list or the map, the saved one with the time it marks, and the view to go back to when it is taken off.
 let opened=null,shownSel=null,before=null;
-const now=()=>Date.now()/1000+skew;
+// The time on the Pi. It runs on the computer's steady timer, so a correction of the computer's own clock cannot make the pen jump.
+const timer=()=>performance.now()/1000,now=()=>timer()+skew;
+// Follows the Pi's clock. The quickest of the last replies tells it best; a slow reply says little. Small corrections are made gradually.
+let replies=[];function sync(sent,pi){const got=timer();replies=replies.filter(q=>got-q[2]<30);replies.push([got-sent,pi-(sent+got)/2,got]);
+ const d=replies.reduce((a,b)=>b[0]<a[0]?b:a)[1]-skew;if(Math.abs(d)>1||replies.length===1)skew+=d;else skew+=Math.max(-.01,Math.min(.01,d))}
 /* ---- every choice on the screen stays until it is changed by hand, also after a reload ---- */
 let choices={};try{choices=JSON.parse(localStorage.getItem("view"))||{}}catch{}
 const keep=o=>{Object.assign(choices,o);try{localStorage.setItem("view",JSON.stringify(choices))}catch{}};
@@ -173,7 +178,7 @@ const view=()=>{let b=end??(pub()?now()-15:penAt());if(pub())b=Math.floor(b/10)*
 /* ---- live samples: fetched several times a second and drawn by a pen that moves evenly ----
    The pen runs just far enough behind the clock that the next reading has always arrived, so it never has to wait and jump. */
 let lag=.3,late=[],penWas=0,penClock=0;
-const penAt=()=>{const c=now();if(pub())return c;const dt=Math.max(0,Math.min(1,c-penClock)),want=Math.min(.8,Math.max(.12,...late.map(q=>q[1]))+.03);penClock=c;lag+=Math.max(-.15*dt,Math.min(.5*dt,want-lag));
+const penAt=()=>{const c=now();if(pub())return c;const dt=Math.max(0,Math.min(1,c-penClock)),want=Math.min(1.5,Math.max(.12,...late.map(q=>q[1]))+.03);penClock=c;lag+=Math.max(-.05*dt,Math.min(.3*dt,want-lag));
  const t=c-lag;return penWas=t<penWas&&penWas-t<2?penWas:t};
 // Eases a number on the screen towards its new value, so a change of scale glides.
 const eased={},glide=(k,to,tau)=>{const e=eased[k],t=performance.now();if(!e||t-e.t>1500||e.v===to){eased[k]={v:to,t};return to}e.v+=(to-e.v)*(1-Math.exp((e.t-t)/1000/tau));e.t=t;if(Math.abs(to-e.v)<1e-3*Math.abs(to))e.v=to;return e.v};
@@ -187,28 +192,37 @@ const smooth=()=>!pub()&&!paper&&!atlas&&end==null&&$("filter").value==="none";
 const tail=(r,i)=>r.upto==null?[]:(fresh[i]||[]).filter(s=>s[0]>r.upto);
 async function follow(){let wait=110;
  if(st&&!pub()&&!document.hidden&&(paper||smooth()))try{
-  const heads=st.sensors.map((_,i)=>fresh[i]?.at(-1)?.[0]??0),d=await get("/api/live?after="+Math.max(0,Math.min(...heads)));
-  const c=now();late=late.filter(q=>q[0]>c-6);for(const h of heads)if(c-h<1.5)late.push([c,c-h]);
+  const heads=st.sensors.map((_,i)=>fresh[i]?.at(-1)?.[0]??0),sent=timer(),d=await get("/api/live?after="+Math.max(0,Math.min(...heads)));sync(sent,d.now);
+  const c=now();late=late.filter(q=>q[0]>c-60);for(const h of heads)if(c-h<3)late.push([c,c-h]);
   d.sensors.forEach((n,i)=>{const old=fresh[i]??[],h=old.at(-1)?.[0]??0;fresh[i]=[...old,...n.filter(s=>s[0]>h)].filter(s=>s[0]>d.now-200)})}catch{wait=2000}
  setTimeout(follow,wait)}
 // The largest swing, leaving out the first 20 s after a break, while a sensor settles.
 function loudest(p,was,ok){let m=0,all=0;for(const[t,v]of p){if(t-was>1.5)ok=t+20;was=t;const a=Math.abs(v);all=Math.max(all,a);if(t>=ok)m=Math.max(m,a)}return[m,all]}
-let cost=0;
-function paint(t){requestAnimationFrame(paint);if(cost>7&&t-painted<Math.min(60,cost*3))return;const from=performance.now(),did=painted;
- if(paper&&!pub()){painted=t;if(sheet()[1]!==drawnEnd){drum();load()}nowStrip();ink()}else if(data&&smooth()){painted=t;draw()}
- if(painted!==did)cost+=(performance.now()-from-cost)*.1}
+// Drawings come after a fixed number of refreshes, so they are evenly spaced on any monitor: the whole graph about 30 times a second,
+// and the small strip where the pen writes about 60 times. If the computer is slow to finish a drawing, the next refresh comes late.
+// Then the graph is drawn less often, so at least three quarters of the time stay free. This is looked at once in 60 refreshes.
+let beat=[],came=0,cost=0,spent=0,turn=0,every=2,tipEvery=1,after=false;
+function paint(t){requestAnimationFrame(paint);const dt=t-came;came=t;if(dt>1000){after=false;return}
+ beat.push(dt);if(after){cost+=(Math.max(spent,dt-pace)-cost)*.1;after=false}
+ if(beat.length>=60){pace=Math.max(1,beat.sort((a,b)=>a-b)[30]);beat=[];tipEvery=Math.max(1,Math.round(16.7/pace));every=Math.max(1,Math.round(33.4/pace),Math.min(Math.round(250/pace),Math.ceil(cost*4/pace)))}
+ turn++;const from=performance.now(),whole=turn%every===0;
+ if(paper&&!pub()){if(sheet()[1]!==drawnEnd){drum();load()}if(turn%tipEvery===0)nowStrip();if(whole)ink()}else if(data&&smooth()){if(whole)draw();else if(turn%tipEvery===0)tipDraw()}
+ if(whole){spent=performance.now()-from;after=true;painted=t}}
+let pace=16.7;
 
 /* ---- traces ---- */
 const PAD={l:12,r:12,b:26,gap:16};
 function size(c){const r=c.getBoundingClientRect(),d=devicePixelRatio||1;const W=Math.round(r.right*d)-Math.round(r.left*d),H=Math.round(r.bottom*d)-Math.round(r.top*d),x=c.getContext("2d");if(x.reset&&c.width===W&&c.height===H)x.reset();else{c.width=W;c.height=H}x.setTransform(d,0,0,d,0,0);return[x,r.width,r.height]}
 const dp=()=>devicePixelRatio||1,snap=x=>Math.round(x*dp())/dp(),thin=()=>Math.max(1,Math.round(1.25*dp()))/dp();
+// The line of a tall graph is steeper and needs a wider pen, or it fades.
+const wide=th=>Math.max(1.6,Math.min(3,th/170)),wideRow=rh=>Math.max(1.6,Math.min(3,rh/40)),solidRow=rh=>rh>60?wideRow(rh):1.25;
 const tcols=()=>Math.min(4000,Math.max(300,Math.round(($("plot").clientWidth-PAD.l-PAD.r)*dp())));
 // Lines are drawn on whole screen pixels: each column reaches from its lowest to its highest value.
 const bins=n=>({lo:new Float64Array(n).fill(1/0),hi:new Float64Array(n).fill(-1/0)});
 const put=(b,c,lo,hi)=>{if(c>=0&&c<b.lo.length){if(lo<b.lo[c])b.lo[c]=lo;if(hi>b.hi[c])b.hi[c]=hi}};
 function spread(b,r,d,from,len){const n=r.lo.length,N=b.lo.length,k=(d.end-d.start)/n;for(let i=0;i<n;i++)if(r.lo[i]!=null){const s=(d.start+i*k-from)/len*N,e=Math.ceil(s+k/len*N-.01)-1;for(let c=Math.floor(s+.01),z=Math.max(c,e);c<=z;c++)put(b,c,r.lo[i],r.hi[i])}}
-function columns(g,x0,b,Y){const d=dp(),L=Math.round(x0*d),min=Math.max(1,Math.round(1.25*d));g.save();g.setTransform(1,0,0,1,0,0);let p=null;
- for(let c=0;c<b.lo.length;c++){if(b.lo[c]>b.hi[c]){p=null;continue}const top=Math.round(Y(b.hi[c])*d),low=Math.round(Y(b.lo[c])*d);let y=top,z=low;if(p){y=Math.min(y,p[1]);z=Math.max(z,p[0])}g.fillRect(L+c,y,1,Math.max(min,z-y));p=[top,low]}g.restore()}
+function columns(g,x0,b,Y,line=1.25){const d=dp(),L=Math.round(x0*d),min=Math.max(1,Math.round(line*d)),wd=line>1.25?min:1,o=wd>>1;g.save();g.setTransform(1,0,0,1,0,0);let p=null;
+ for(let c=0;c<b.lo.length;c++){if(b.lo[c]>b.hi[c]){p=null;continue}const top=Math.round(Y(b.hi[c])*d),low=Math.round(Y(b.lo[c])*d);let y=top,z=low;if(p){y=Math.min(y,p[1]);z=Math.max(z,p[0])}g.fillRect(L+c-o,y-o,wd,Math.max(min,z-y+wd-1));p=[top,low]}g.restore()}
 
 /* ---- gain, for each screen and each sensor by itself: automatic (null), fitted to the largest swing ("fit", paper only),
    or a fixed number of counts until Auto is pressed ---- */
@@ -223,6 +237,8 @@ function gains(){if($("gains").children.length)return;st.sensors.forEach((s,i)=>
  for(const[k,l,t,f]of[["less","−","Smaller, for large events",()=>step(i,false)],["auto","Auto","Choose the scale automatically",()=>setGain(i,null)],["fit","Fit largest","Shrink the drawing until the largest event fits",()=>setGain(i,"fit")],["more","+","Larger, for small movements",()=>step(i,true)]]){const b=el("button",k==="fit"?"drum":"",l);b.dataset.k=k;b.title=t;if(k==="less"||k==="more")b.setAttribute("aria-label",(k==="less"?"Smaller ":"Larger ")+s.name);b.onclick=f;G.append(b)}$("gains").append(G)})}
 const X=(t,w)=>PAD.l+(t-vw[0])/(vw[1]-vw[0])*(w-PAD.l-PAD.r);
 const T=(x,w)=>vw[0]+(x-PAD.l)/(w-PAD.l-PAD.r)*(vw[1]-vw[0]);
+// The color bands of each trace: as received, and scaled to the screen. The same two pictures are used again for every update.
+const bands=[];
 function draw(){if(paper||atlas)return;
  const[g,w,h]=size($("base"));if(!data)return;vw=still??(smooth()?view():[data.start,data.end]);const n=data.traces.length,each=(h-PAD.b-PAD.gap*(n-1))/n;
  const step=[15,30,60,120,300,600,1800,3600,7200,10800,21600].find(s=>span/s<=9)||21600;
@@ -230,34 +246,46 @@ function draw(){if(paper||atlas)return;
  for(let t=Math.ceil(vw[0]/step)*step;t<vw[1];t+=step){const x=X(t,w);g.fillStyle=C.grid;g.fillRect(snap(x),0,1,h-PAD.b);
   if(x>62&&x<w-40){g.fillStyle=C.ink2;g.fillText(step<60?hms(t):hm(t),x,h-7)}}
  g.textAlign="left";g.fillStyle=C.ink2;g.fillText("UTC",8,h-7);
- data.traces.forEach((r,i)=>{
+ tips=[];data.traces.forEach((r,i)=>{
   const y=i*(each+PAD.gap),head=22,sh=each*.3,th=each-head-sh-6,mid=snap(y+head+th/2);
   g.textAlign="left";g.fillStyle=C.ink;g.font="600 14px system-ui";g.fillText(r.name,PAD.l,y+15);
   const nw=g.measureText(r.name).width;g.font="13px system-ui";g.fillStyle=C.ink2;g.fillText(r.station,PAD.l+nw+8,y+15);
   const bt=(data.end-data.start)/r.lo.length,live=smooth()&&!still,pt=vw[1],new_=tail(r,i).map(s=>[s[0],s[1]-r.mid]);const big=Math.max(5,r.peak??0,loudest(new_,r.upto??0,r.steady??0)[0]),m=shownScale[i]=fixed(i)??big*1.05;
   if(!r.lo.length&&!r.t?.length&&!new_.length){g.fillText(r.coming?"Fetching its recording…":r.failed?"Its recording cannot be fetched right now":"No recording in this time",PAD.l,mid);return}
   g.fillStyle=C.grid;g.fillRect(PAD.l,mid,w-PAD.l-PAD.r,1);
-  g.save();g.beginPath();g.rect(PAD.l,y+head-4,w-PAD.l-PAD.r,th+8);g.clip();g.strokeStyle=g.fillStyle=C.aqua;g.lineWidth=thin();g.lineJoin="round";
+  g.save();g.beginPath();g.rect(PAD.l,y+head-4,w-PAD.l-PAD.r,th+8);g.clip();g.strokeStyle=g.fillStyle=C.aqua;g.lineWidth=wide(th);g.lineJoin="round";
   const M=live?glide("t"+i,m,m>(eased["t"+i]?.v??m)?.12:.6):m,shift=live?r.mid-glide("m"+i,r.mid,1):0,Y=v=>mid-(v+shift)/M*th/2,N=Math.round((w-PAD.l-PAD.r)*dp()),len=vw[1]-vw[0];
-  if(!r.t&&r.lo.length>=N*.9){const b=bins(N);spread(b,r,data,vw[0],len);for(const[t,v]of new_)put(b,Math.floor((t-vw[0])/len*N),v,v);columns(g,PAD.l,b,Y)}
-  else if(r.t){const p=[...points(r,data.start),...new_];pen(g,live?upTo(p,pt):p,t=>X(t,w),Y,C.aqua,vw[0]-1)}
+  if(!r.t&&r.lo.length>=N*.9){const b=bins(N);spread(b,r,data,vw[0],len);for(const[t,v]of new_)put(b,Math.floor((t-vw[0])/len*N),v,v);columns(g,PAD.l,b,Y,wide(th))}
+  else if(r.t){const p=[...points(r,data.start),...new_];pen(g,live?upTo(p,pt):p,t=>X(t,w),Y,C.aqua,vw[0]-1,wide(th))}
   else{const bw=bt/len*(w-PAD.l-PAD.r),gap=Math.max(3*bt,1.5);let was=null;const to=(t,y)=>{was!=null&&t-was<gap?g.lineTo(X(t,w),y):g.moveTo(X(t,w),y);was=t};g.beginPath();
    r.lo.forEach((a,k)=>{const t=data.start+(k+.5)*bt;if(a==null||X(t,w)<-bw)return;to(t,Y(r.hi[k]));to(t,Y(a))});
    for(const[t,v]of new_)to(t,Y(v));g.stroke()}g.restore();
-  if(live){const e=upTo((fresh[i]??[]).slice(-40),pt).at(-1);if(e&&pt-e[0]<1.5)nib(g,X(e[0],w),Math.max(y+head,Math.min(y+head+th,Y(e[1]-r.mid))),C.aqua)}
+  if(live){if(fresh[i]?.[0]?.[0]<pt-STRIP/(w-PAD.l-PAD.r)*len-3)tips[i]={top:y+head,th,mid,Y,zero:r.mid};
+   else{const e=upTo((fresh[i]??[]).slice(-40),pt).at(-1);if(e&&pt-e[0]<1.5)nib(g,X(e[0],w),Math.max(y+head,Math.min(y+head+th,Y(e[1]-r.mid))),C.aqua)}}
   g.textAlign="right";g.fillStyle=C.ink2;g.fillText("±"+Math.round(m).toLocaleString()+" counts"+(fixed(i)?", fixed gain":"")+(big>m*1.02?", larger swings cut off":""),w-PAD.r,y+15);
-  if(r.spec){const s=r.spec;let o=r.pic;if(!o){o=r.pic=document.createElement("canvas");o.width=s.cols;o.height=s.rows;const z=typeof s.z==="string"?Uint8Array.from(atob(s.z),c=>c.charCodeAt(0)):s.z,q=o.getContext("2d"),im=q.createImageData(s.cols,s.rows);
+  if(r.spec){const s=r.spec,band=bands[i]??={pic:document.createElement("canvas"),big:document.createElement("canvas")},o=band.pic;if(band.of!==r){band.of=r;band.sized="";o.width=s.cols;o.height=s.rows;const z=typeof s.z==="string"?Uint8Array.from(atob(s.z),c=>c.charCodeAt(0)):s.z,q=o.getContext("2d"),im=q.createImageData(s.cols,s.rows);
    for(let a=0;a<s.rows;a++)for(let b=0;b<s.cols;b++){const l=z[a*s.cols+b],p=((s.rows-1-a)*s.cols+b)*4;if(l){im.data.set(shade(l),p);im.data[p+3]=255}}
-   q.putImageData(im,0,0)}g.imageSmoothingEnabled=true;const sy=y+each-sh;g.save();g.beginPath();g.rect(PAD.l,sy,w-PAD.l-PAD.r,sh);g.clip();g.drawImage(o,X(data.start,w),sy,X(data.end,w)-X(data.start,w),sh);g.restore();
+   q.putImageData(im,0,0)}const sy=y+each-sh,x0=X(data.start,w),W0=Math.round((X(data.end,w)-x0)*dp()),H0=Math.round(sh*dp());const k=band.big;if(band.sized!==W0+"x"+H0){band.sized=W0+"x"+H0;k.width=W0;k.height=H0;const q=k.getContext("2d");q.imageSmoothingEnabled=true;q.drawImage(o,0,0,W0,H0)}
+   g.save();g.beginPath();g.rect(PAD.l,sy,w-PAD.l-PAD.r,sh);g.clip();g.drawImage(k,snap(x0),snap(sy),W0/dp(),H0/dp());g.restore();
    g.textAlign="left";g.font="12px system-ui";for(const[f,yy]of[[s.fmax,sy+13],[s.fmin,sy+sh-5]]){const l=(f<1?f.toFixed(2):f.toFixed(1))+" Hz",W=g.measureText(l).width;g.fillStyle=C.card+"cc";g.fillRect(PAD.l,yy-12,W+8,16);g.fillStyle=C.ink;g.fillText(l,PAD.l+4,yy)}}
  });
- over()}
+ tipDraw(step);over()}
+// The strip at the right end, where the pen writes. It lies on top of the graph and is drawn more often, because the pen's tip moves fast.
+// On long views the newest readings held here don't fill it, so there the graph draws the tip itself.
+let tips=[],tipStep=15;const STRIP=48;
+function tipDraw(step=tipStep){tipStep=step;const c=$("nib"),on=smooth()&&!still&&tips.some(q=>q);if(c.hidden===on)c.hidden=!on;if(!on)return;
+ const[g,w]=size(c),W=$("plot").clientWidth,pt=penAt(),k=(W-PAD.l-PAD.r)/span,at=t=>w-PAD.r-(pt-t)*k,from=pt-(w-PAD.r)/k;
+ tips.forEach((q,i)=>{if(!q)return;const y0=q.top-6,H=q.th+12;g.save();g.beginPath();g.rect(0,y0,w,H);g.clip();g.fillStyle=C.card;g.fillRect(0,y0,w,H);
+  g.fillStyle=C.grid;for(let t=Math.ceil(from/step)*step;t<pt;t+=step)g.fillRect(snap(at(t)),y0,1,H);g.fillRect(0,q.mid,w-PAD.r,1);
+  const p=upTo((fresh[i]??[]).filter(s=>s[0]>from-3),pt);pen(g,p,at,v=>q.Y(v-q.zero),C.aqua,-1/0,wide(q.th));
+  const e=p.at(-1);if(e&&pt-e[0]<1.5)nib(g,at(e[0]),Math.max(q.top,Math.min(q.top+q.th,q.Y(e[1]-q.zero))),C.aqua);g.restore()})}
 // A marked time stays when the view moves on. It can be saved or deleted only while it is on the screen.
 const seen=(a,b=a)=>{const[s,e]=paper?sheet():end==null?view():vw;return a<=e&&b>=s};
 const marked=()=>sel&&!atlas&&seen(Math.min(...sel),Math.max(...sel))?sel:null;
 const suited=q=>q.km>1500?"far":"near";
 function suit(){const q=atlas?null:quakes.find(q=>q.id===picked),on=q&&!pub()&&$("filter").value!==suited(q)&&seen(pinOf(q).t,Math.max(...waves(q).map(k=>k.t)));$("suit").hidden=!on;if(on){const t=suited(q)==="far"?"Use distant filter":"Use nearby filter";if($("suit").textContent!==t)$("suit").textContent=t}}
-function over(){suit();$("wipe").hidden=!marked()||drag!=null||pdrag!=null||pub()||atlas;if(paper)return drumMarks();const[g,w,h]=size($("over"));if(!data)return;const H=h-PAD.b;
+let marks0=true;
+function over(){suit();$("wipe").hidden=!marked()||drag!=null||pdrag!=null||pub()||atlas;if(paper)return drumMarks();const full=sel||drag!=null||hover!=null||picked!=null||bumps.length>0;if(!full&&!marks0&&$("over").width===$("base").width&&$("over").height===$("base").height){$("tip").style.display="none";return}marks0=full;const[g,w,h]=size($("over"));if(!data)return;const H=h-PAD.b;
  if(sel){const a=X(Math.min(...sel),w),b=X(Math.max(...sel),w);g.fillStyle="#338ced33";g.fillRect(a,0,b-a,H);g.fillStyle=C.blue;g.fillRect(a,0,1,H);g.fillRect(b,0,1,H)}
  if(!pub()){g.fillStyle=shadeOf();for(const[a,b]of bumps)if(b>vw[0]&&a<vw[1]){const x=Math.max(PAD.l,X(a,w)),z=Math.min(w-PAD.r,X(b,w));g.fillRect(x,0,Math.max(2,z-x),H)}}
  const q=quakes.find(q=>q.id===picked);
@@ -396,7 +424,7 @@ function drum(){if(!paper||!st)return;const[g,w,h]=size($("paper")),{L,W,P,rh,at
   g.textAlign="left";g.font="600 14px system-ui";const name=st.sensors[s].name,small=W<700&&group.length>1||W<400;g.fillStyle=C["s"+s];g.fillRect(head,hy-10,11,11);g.fillStyle=C.ink;g.fillText(name,head+=16,hy);head+=g.measureText(name).width+8;
   if(tall>1&&!small){const l=st.sensors[s].station??"";g.font="13px system-ui";g.fillStyle=C.ink2;g.fillText(l,head,hy);head+=l&&g.measureText(l).width+12}
   if(shown.length){none=false;const l=(small?"±":"line height ±")+Math.round(m).toLocaleString()+(small?"":" counts")+(big>m*4.8?small?", cut off":", largest event cut off":"");g.font="13px system-ui";g.fillStyle=C.ink2;g.fillText(l,head,hy);head+=g.measureText(l).width+(small?10:24)}
-  g.save();g.beginPath();g.rect(x0-1,T-6,W+2,room);g.clip();g.globalCompositeOperation=light()?"multiply":"screen";g.fillStyle=C["s"+s];for(const[t,d,r,mid]of shown){if(t===own)continue;const more=writing()&&!d.done?tail(r,s).filter(q=>q[0]<t+LN).map(q=>[q[0],q[1]-r.mid]):[];if(r.t){pen(g,[...points(r,d.start),...more],s=>x0+(s-t)/LN*W,penY(mid,rh,m),C["s"+s]);continue}const q=bins(Math.round(W*dp()));spread(q,r,d,t,LN);for(const[k,v]of more)put(q,Math.floor((k-t)/LN*q.lo.length),v,v);columns(g,x0,q,penY(mid,rh,m))}g.restore()}
+  g.save();g.beginPath();g.rect(x0-1,T-6,W+2,room);g.clip();g.globalCompositeOperation=light()?"multiply":"screen";g.fillStyle=C["s"+s];for(const[t,d,r,mid]of shown){if(t===own)continue;const more=writing()&&!d.done?tail(r,s).filter(q=>q[0]<t+LN).map(q=>[q[0],q[1]-r.mid]):[];if(r.t){pen(g,[...points(r,d.start),...more],s=>x0+(s-t)/LN*W,penY(mid,rh,m),C["s"+s],-1/0,wideRow(rh));continue}const q=bins(Math.round(W*dp()));spread(q,r,d,t,LN);for(const[k,v]of more)put(q,Math.floor((k-t)/LN*q.lo.length),v,v);columns(g,x0,q,penY(mid,rh,m),solidRow(rh))}g.restore()}
   if(none){g.fillStyle=C.ink2;g.font="13px system-ui";g.fillText(!rows.size?"Drawing the paper…":"No recording in this time",x0+10,T+rh*1.5)}});
  const first=q=>pinOf(q).t,was=marks.map(q=>q.id).join();
  marks=quakes.filter(q=>{const t=first(q);return t>=a&&t<Math.min(b,now())&&(q.id===picked||(pub()?q.result?.seen||q.checked&&!q.done:q.result?.pin&&(pins==="all"||q.result.seen)))}).sort((x,y)=>first(x)-first(y));
@@ -404,7 +432,7 @@ function drum(){if(!paper||!st)return;const[g,w,h]=size($("paper")),{L,W,P,rh,at
 // The newest samples of the current hour, added to the paper between reloads.
 const penY=(mid,rh,m)=>v=>mid-Math.max(-2.4,Math.min(2.4,v/m/2))*rh;
 // Joins the samples with a line, for short lines where every sample has room.
-function pen(g,p,X,Y,color,from=-1/0){g.strokeStyle=color;g.lineWidth=thin();g.lineJoin=g.lineCap="round";g.beginPath();const n=p.length,curve=n>2&&(X(p[n-1][0])-X(p[0][0]))*dp()/n>=1.4;let was=0;
+function pen(g,p,X,Y,color,from=-1/0,line=thin()){g.strokeStyle=color;g.lineWidth=line;g.lineJoin=g.lineCap="round";g.beginPath();const n=p.length,curve=n>2&&(X(p[n-1][0])-X(p[0][0]))*dp()/n>=.7;let was=0;
  for(let i=0;i<n;i++){const[t,v]=p[i];if(t<from)continue;const s=curve?slope(p,i):0;if(i&&p[i-1][0]>=from&&joined(p[i-1],p[i])){if(curve){const[a,b]=p[i-1],d=(t-a)/3;g.bezierCurveTo(X(a+d),Y(b+was*d),X(t-d),Y(v-s*d),X(t),Y(v))}else g.lineTo(X(t),Y(v))}else g.moveTo(X(t),Y(v));was=s}g.stroke()}
 const points=(r,start)=>r.pts??=r.t.map((o,k)=>[start+o,r.v[k]]);
 // The tip of the pen.
@@ -416,8 +444,8 @@ function ink(){const[g,w,h]=size($("ink"));if(!st||!writing())return;const pt=pe
   for(const s of group){const d=rows.get(hourKey(t)),r=d?.traces[s],all=fresh[s]??[],p=all.filter(q=>q[0]>=t&&q[0]>(r?.upto??0));if(!all.length&&!r)continue;
    const want=r?.mid??eased["d"+s]?.v??all.map(q=>q[1]).sort((a,b)=>a-b)[all.length>>1]??0,mid=glide("d"+s,want,2),Y=penY(y,rh,shownScale[s]??100),off=(r?.mid??0)-mid;
    g.save();g.beginPath();g.rect(at(j)-1,T-6,W+2,room);g.clip();g.globalCompositeOperation=light()?"multiply":"screen";g.fillStyle=C["s"+s];
-   if(r?.t||!r?.lo.length&&LN*8<3*N)pen(g,upTo([...(r?.t?points(r,d.start):[]),...p.map(([k,v])=>[k,v-(r?.mid??0)])],pt),X,v=>Y(v+off),C["s"+s]);
-   else{const q=bins(N);if(r)spread(q,r,d,t,LN);for(const[k,v]of p)if(k<=pt)put(q,Math.floor((k-t)/LN*N),v-(r?.mid??0),v-(r?.mid??0));columns(g,at(j),q,v=>Y(v+off))}g.restore();
+   if(r?.t||!r?.lo.length&&LN*8<3*N)pen(g,upTo([...(r?.t?points(r,d.start):[]),...p.map(([k,v])=>[k,v-(r?.mid??0)])],pt),X,v=>Y(v+off),C["s"+s],-1/0,wideRow(rh));
+   else{const q=bins(N);if(r)spread(q,r,d,t,LN);for(const[k,v]of p)if(k<=pt)put(q,Math.floor((k-t)/LN*N),v-(r?.mid??0),v-(r?.mid??0));columns(g,at(j),q,v=>Y(v+off),solidRow(rh))}g.restore();
    const e=upTo(all.slice(-40),pt).at(-1);if(e&&e[0]>=t)tips.push([X(e[0]),Y(e[1]-mid),C["s"+s]])}
   if(!tips.length)return;const x0=Math.max(...tips.map(q=>q[0])),end=x0>at(j)+W-42;for(const q of tips)nib(g,...q);
   g.fillStyle=C.orange;g.font="600 12px system-ui";g.textAlign=end?"right":"left";g.strokeStyle=C.card;g.lineWidth=3;g.lineJoin="round";const x=x0+(end?-9:9);g.strokeText("now",x,y+4);g.fillText("now",x,y+4)})}
@@ -593,11 +621,11 @@ async function siteForm(){const v=await get("/api/site");if(tab!=="e")return;con
  add("title","Site name");add("welcome","Welcome text (Home)",4);add("about","About your seismograph",7);const b=el("button","main","Save website text");f.append(b);
  f.onsubmit=async e=>{e.preventDefault();try{await post("/api/site",Object.fromEntries(new FormData(f)));$("say").textContent="Website text saved"}catch(e){$("say").textContent="Not saved. "+e.message}};
  $("list").replaceChildren(f,phoneCard())}
-function phoneCard(note){const p=el("div"),s=st?.alert||{},say=t=>{$("say").textContent=t},redo=async n=>{st=await get("/api/status");p.replaceWith(phoneCard(n))};
+function phoneCard(note){const p=el("div"),s=st?.alert||{},out=el("p"),say=t=>{out.textContent=$("say").textContent=t},redo=async n=>{st=await get("/api/status");p.replaceWith(phoneCard(n))};
  p.style.cssText="padding:14px;border-top:1px solid var(--line)";p.append(el("b","","Phone alerts"),el("p","muted",(s.via==="phone"?`On, to the phone connected ${day(s.since)}. One alert comes for each newly detected quake.`:s.via==="ntfy"?"On, through the ntfy app. Connecting a phone here replaces that.":"Off. Connect a phone to get one alert for each newly detected quake.")+(s.last?` The last one was sent ${day(s.last)}, ${hmsu(s.last)}.`:"")));
  if(s.lost)p.append(el("p","",`Problem: since ${day(s.lost)} the phone doesn't accept alerts any more. Connect it again.`));else if(s.error)p.append(el("p","","Problem: "+s.error+"."));
- if(note)p.append(note);
- const add=(label,todo)=>{const b=el("button","",label);b.type="button";b.style.margin="0 8px 8px 0";b.onclick=async()=>{b.disabled=true;try{await todo()}catch(e){say("That did not work. "+e.message)}b.disabled=false};p.append(b)};
+ if(note)p.append(note);out.setAttribute("role","status");p.append(out);
+ const add=(label,todo)=>{const b=el("button","",label);b.type="button";b.style.margin="0 8px 8px 0";b.onclick=async()=>{b.disabled=true;say("One moment.");try{await todo();if(out.textContent==="One moment.")say("")}catch(e){say("That did not work. "+e.message)}b.disabled=false};p.append(b)};
  if(s.on)add("Send a test alert",async()=>{try{await post("/api/alert",{do:"test"});say("Test alert sent")}finally{redo()}});
  add(s.via==="phone"?"Connect another phone instead":"Connect a phone",async()=>{const c=await post("/api/alert",{do:"code"}),n=el("div");n.append(el("p","","On the phone, open the Seismograph icon on the Home Screen, tap Alerts and type this code:"));const k=el("p","",c.code);k.style.cssText="font:600 28px/1.2 ui-monospace,monospace;letter-spacing:.08em;user-select:all";n.append(k,el("p","muted",`It works once, for ${c.minutes} minutes. Send it only to the person who should get the alerts.`));redo(n)});
  if(s.via==="phone")add("Disconnect the phone",async()=>{await post("/api/alert",{do:"remove"});say("The phone is disconnected");redo()});
@@ -622,7 +650,7 @@ $("dlg").onclose=async()=>{if($("dlg").returnValue!=="yes")return;
   $("say").textContent="Saved: "+j.title;sel=null;over();saved=await get("/api/saved");$("ts").click()}catch(e){$("say").textContent="Not saved. "+e.message}};
 $("dname").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();$("dlg").close("yes")}};
 function pill(ok,name,text){const p=el("span",ok?"pill fine":"pill"),i=el("span","",ok?"✓":"⚠");i.style.color=css(ok?"--good":"--warn");p.append(i,el("b","",name),el("span","muted",text));return p}
-async function status(){try{st=await get("/api/status");const off=st.now-Date.now()/1000;if(!pub()&&Math.abs(off-skew)>.15)skew=off;if(pub()){$("me").hidden=$("mgo").lastChild.hidden=true;$("small").textContent="• Too small to check"}$("save").hidden=$("ts").hidden=$("abq").hidden=$("dim").hidden=$("pinl").hidden=pub();document.querySelector(".tabs").hidden=pub();$("demo").hidden=!st.demo;$("nav").hidden=!pub();$("place").textContent=st.place;$("ver").textContent=st.version?"v"+st.version:"";
+async function status(){try{const sent=timer();st=await get("/api/status");if(!pub())sync(sent,st.now);else skew=(Date.now()-performance.now())/1000;if(pub()){$("me").hidden=$("mgo").lastChild.hidden=true;$("small").textContent="• Too small to check"}$("save").hidden=$("ts").hidden=$("abq").hidden=$("dim").hidden=$("pinl").hidden=pub();document.querySelector(".tabs").hidden=pub();$("demo").hidden=!st.demo;$("nav").hidden=!pub();$("place").textContent=st.place;$("ver").textContent=st.version?"v"+st.version:"";
   sensors();alarm();$("spans").firstChild.hidden=pub();if(pub()&&$("spick").options.length===SPANS.length)$("spick").remove(0),$("spick").value=span;$("pills").replaceChildren(...st.sensors.map(s=>pill(s.state==="Recording"&&!s.error,s.name,s.error&&s.state==="Recording"?"Cannot write":s.state)),
    ...pub()?[]:[pill(st.clock,"Clock",st.clock?"Synchronized":"Not synchronized"),pill((st.drive||!st.drive_expected)&&st.free>2e9,st.drive||st.drive_expected?"Drive":"SD card",st.drive||!st.drive_expected?Math.round(st.free/1e9).toLocaleString()+" GB free":"Not connected, using SD card")])}catch(e){$("pills").replaceChildren(pill(false,"Recorder","Not answering"))}$("pills").classList.toggle("fine",!$("pills").querySelector(".pill:not(.fine)"))}
 async function world(){try{quakes=await get("/api/quakes");if(pub())for(const q of quakes)q.arrive={P:null,S:null,surface:q.time};if(!pub())saved=await get("/api/saved");if(atlas)await mapQuakes();map();list();if(paper)drum()}catch(e){}}

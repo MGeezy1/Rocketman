@@ -92,17 +92,25 @@ class Clock:
     def __init__(self):
         self.period = None
         self.rate = None
+        self.steps = deque(maxlen=12)
         self.reset()
 
     def reset(self):
         self.next, self.warm = None, []
 
+    def drifted(self):
+        """True when the newest readings come evenly, but much faster or slower than before: somebody changed the
+        sensor's rate. After a pause of the computer they come unevenly, which is not a new rate."""
+        s = sorted(np.diff(self.steps))
+        return len(s) == 11 and s[1] > 0.6 * s[5] and s[9] < 1.6 * s[5] and not 0.8 < s[5] / self.period < 1.25
+
     def add(self, t, v):
         """Returns a list of (sample time, value, starts_new_segment)."""
         early = self.finish() if self.warm and abs(t - self.warm[-1][0]) > 5 else []
+        self.steps.append(t)
         if self.next is not None:
             err = t - self.next
-            if abs(err) > max(1.0, 4 * self.period):        # data gap or clock step
+            if abs(err) > max(1.0, 4 * self.period) or abs(err) > 2 * self.period and self.drifted():   # data gap, clock step or new rate
                 early += self.finish()
             else:
                 at = self.next + 0.02 * err
@@ -330,6 +338,7 @@ class Sensor(threading.Thread):
         super().__init__(daemon=True, name=cfg["name"])
         self.cfg, self.store, self.lock = cfg, store, threading.Lock()
         self.clock, self.seg, self.seq = Clock(), [], 0
+        self.pace = None                                     # the rate of the samples in seg
         self.last = self.value = None
         self.recent = deque(maxlen=60000)                    # for the live screen
         self.bad = self.count = self.reopened = 0
@@ -418,8 +427,9 @@ class Sensor(threading.Thread):
 
     def keep(self, samples):
         for at, v, new in samples:
-            if new:
+            if new:                                          # what came before is written with its own rate
                 self.flush()
+                self.pace = self.clock.rate
             with self.lock:
                 self.seg.append((at, v))
                 self.recent.append((at, v))
@@ -445,7 +455,7 @@ class Sensor(threading.Thread):
         try:
             while self.seg:
                 part = self.seg[:PER]
-                data = pack(self.cfg, self.seq, part[0][0], self.clock.rate, [v for _, v in part])
+                data = pack(self.cfg, self.seq, part[0][0], self.pace or self.clock.rate, [v for _, v in part])
                 self.where = self.store.append(self.cfg, part[0][0], data)
                 self.seg, self.seq = self.seg[PER:], self.seq + 1
         except OSError as e:                                 # keep trying, up to about an hour
@@ -495,7 +505,11 @@ class Sensor(threading.Thread):
             t = np.concatenate([t, [x[0] for x in live]])
             v = np.concatenate([v, [float(x[1]) for x in live]])
         k = (t >= a) & (t <= b)
-        return t[k], v[k]
+        t, v = t[k], v[k]
+        if (np.diff(t) < 0).any():                           # a fraction of a second overlaps when the rate was changed
+            k = np.argsort(t, kind="stable")
+            t, v = t[k], v[k]
+        return t, v
 
     def silent(self):
         """When the last reading came, or when the program started, if that is too long ago. Otherwise None."""
